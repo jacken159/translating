@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全平台多语言网页/文本朗读器</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 720px; background: var(--card); padding: 24px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    h1 { margin-top: 0; font-size: 1.4rem; display: flex; align-items: center; gap: 8px; }
+    .group { margin-bottom: 16px; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input[type="url"], select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
+    }
+    .row > input[type="url"] { flex: 1; min-width: 200px; }
+    textarea { min-height: 180px; resize: vertical; line-height: 1.6; }
+    button {
+      padding: 10px 16px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; background: var(--primary); color: #fff; transition: background 0.2s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    button.secondary { background: #e2e8f0; color: #334155; }
+    button.secondary:hover { background: #cbd5e1; }
+    button.danger { background: #ef4444; }
+    button.danger:hover { background: #dc2626; }
+    .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .slider-item input { width: 100%; }
+    .status {
+      margin-top: 16px; padding: 12px; background: #f1f5f9; border-radius: 8px;
+      font-size: 0.88rem; color: #475569; min-height: 44px; word-break: break-all;
+    }
+    .hint { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔊 全平台多语言朗读器</h1>
+
+    <!-- 网页提取区 -->
+    <div class="group">
+      <label for="urlInput">1. 输入网页链接（可选，抓取网页文字）</label>
+      <div class="row">
+        <input type="url" id="urlInput" placeholder="https://example.com/article" />
+        <button id="fetchBtn" class="secondary">提取网页内容</button>
+      </div>
+      <div class="hint">提示：部分网站有防爬虫/跨域保护，若无法直接提取，请直接复制网页文字粘贴到下方。</div>
+    </div>
+
+    <!-- 文本内容区 -->
+    <div class="group">
+      <label for="textInput">2. 朗读内容（可直接输入或粘贴）</label>
+      <textarea id="textInput" placeholder="请在这里粘贴你想朗读的文本，或通过上方提取网页内容...">你好！这是一个全平台通用的网页和文本朗读器。你可以选择粤语、普通话、英语或日语等不同语言的声音来朗读内容。</textarea>
+    </div>
+
+    <!-- 语言与发音人选择 -->
+    <div class="group row">
+      <div style="flex: 1; min-width: 180px;">
+        <label for="langSelect">3. 筛选语言</label>
+        <select id="langSelect">
+          <option value="all">全部可用语言</option>
+          <option value="zh-HK">粤语 (香港 zh-HK)</option>
+          <option value="zh-CN">普通话 (zh-CN)</option>
+          <option value="zh-TW">国语 (台湾 zh-TW)</option>
+          <option value="en">英语 (English)</option>
+          <option value="ja">日语 (日本語)</option>
+          <option value="ko">韩语 (한국어)</option>
+        </select>
+      </div>
+      <div style="flex: 2; min-width: 240px;">
+        <label for="voiceSelect">4. 选择发音人（语音包）</label>
+        <select id="voiceSelect"></select>
+      </div>
+    </div>
+
+    <!-- 语速与音调 -->
+    <div class="group sliders">
+      <div class="slider-item">
+        <label>语速: <span id="rateVal">1.0</span>x</label>
+        <input type="range" id="rateInput" min="0.5" max="2.0" step="0.1" value="1.0" />
+      </div>
+      <div class="slider-item">
+        <label>音调: <span id="pitchVal">1.0</span></label>
+        <input type="range" id="pitchInput" min="0.5" max="2.0" step="0.1" value="1.0" />
+      </div>
+    </div>
+
+    <!-- 播放控制 -->
+    <div class="row">
+      <button id="playBtn">▶ 开始朗读</button>
+      <button id="pauseBtn" class="secondary" disabled>⏸ 暂停</button>
+      <button id="stopBtn" class="danger" disabled>⏹ 停止</button>
+    </div>
+
+    <div class="status" id="statusEl">准备就绪。</div>
+  </div>
+
+  <script>
+    const synth = window.speechSynthesis;
+    const urlInput = document.getElementById('urlInput');
+    const fetchBtn = document.getElementById('fetchBtn');
+    const textInput = document.getElementById('textInput');
+    const langSelect = document.getElementById('langSelect');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const rateInput = document.getElementById('rateInput');
+    const pitchInput = document.getElementById('pitchInput');
+    const rateVal = document.getElementById('rateVal');
+    const pitchVal = document.getElementById('pitchVal');
+    const playBtn = document.getElementById('playBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const statusEl = document.getElementById('statusEl');
+
+    let voices = [];
+    let chunks = [];
+    let currentIndex = 0;
+    let isPlaying = false;
+    let isPaused = false;
+
+    // 加载系统语音包
+    function loadVoices() {
+      voices = synth.getVoices();
+      renderVoiceOptions();
+    }
+
+    function renderVoiceOptions() {
+      const filter = langSelect.value;
+      voiceSelect.innerHTML = '';
+
+      const filtered = voices.filter(v => {
+        if (filter === 'all') return true;
+        return v.lang.toLowerCase().startsWith(filter.toLowerCase());
+      });
+
+      if (filtered.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '当前设备未检测到该语言的语音包（将尝试默认朗读）';
+        voiceSelect.appendChild(opt);
+        return;
+      }
+
+      filtered.forEach(voice => {
+        const opt = document.createElement('option');
+        opt.value = voice.voiceURI;
+        opt.textContent = `${voice.name} (${voice.lang})${voice.localService ? ' [本地]' : ''}`;
+        voiceSelect.appendChild(opt);
+      });
+    }
+
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+      speechSynthesis.onvoiceschanged = loadVoices;
+    }
+    loadVoices();
+
+    langSelect.addEventListener('change', renderVoiceOptions);
+    rateInput.addEventListener('input', () => rateVal.textContent = rateInput.value);
+    pitchInput.addEventListener('input', () => pitchVal.textContent = pitchInput.value);
+
+    // 提取网页正文（通过公共 CORS 代理获取 HTML 并提取纯文本）
+    fetchBtn.addEventListener('click', async () => {
+      const url = urlInput.value.trim();
+      if (!url) {
+        statusEl.textContent = '请先输入有效的网址。';
+        return;
+      }
+      statusEl.textContent = '正在尝试抓取网页内容...';
+      fetchBtn.disabled = true;
+
+      try {
+        // 使用公共代理绕过纯前端跨域限制；正式产品建议部署自己的后端代理
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+        const res = await fetch(proxyUrl);
+        if (!res.ok) throw new Error('网络请求失败');
+        const html = await res.text();
+
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        // 移除脚本、样式和导航噪音标签
+        doc.querySelectorAll('script, style, nav, footer, header, noscript, iframe').forEach(el => el.remove());
+        // 优先提取 article 或 main，否则提取 body
+        const mainEl = doc.querySelector('article, main') || doc.body;
+        const cleanText = (mainEl.innerText || mainEl.textContent || '')
+          .replace(/\n\s*\n/g, '\n')
+          .trim();
+
+        if (!cleanText) throw new Error('未能提取到有效文本');
+        textInput.value = cleanText;
+        statusEl.textContent = `网页内容提取成功！共 ${cleanText.length} 字。`;
+      } catch (err) {
+        statusEl.textContent = `提取失败（${err.message}）。请直接复制网页文字粘贴到文本框中。`;
+      } finally {
+        fetchBtn.disabled = false;
+      }
+    });
+
+    // 长文本按标点分段，避免部分浏览器单次朗读过长中断
+    function splitText(text) {
+      const matches = text.match(/[^。！？.!?\n]+[。！？.!?\n]*/g);
+      return matches ? matches.map(s => s.trim()).filter(Boolean) : [text];
+    }
+
+    function updateButtons() {
+      playBtn.disabled = isPlaying;
+      pauseBtn.disabled = !isPlaying;
+      stopBtn.disabled = !isPlaying;
+      pauseBtn.textContent = isPaused ? '▶ 继续' : '⏸ 暂停';
+    }
+
+    function resetState() {
+      isPlaying = false;
+      isPaused = false;
+      currentIndex = 0;
+      chunks = [];
+      updateButtons();
+    }
+
+    function speakNext() {
+      if (!isPlaying || currentIndex >= chunks.length) {
+        statusEl.textContent = '朗读已完成。';
+        resetState();
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(chunks[currentIndex]);
+      const selectedVoice = voices.find(v => v.voiceURI === voiceSelect.value);
+
+      if (selectedVoice) {
+        utterance.voice = selectedVoice;
+        utterance.lang = selectedVoice.lang;
+      } else if (langSelect.value !== 'all') {
+        utterance.lang = langSelect.value;
+      }
+
+      utterance.rate = parseFloat(rateInput.value);
+      utterance.pitch = parseFloat(pitchInput.value);
+
+      utterance.onend = () => {
+        if (isPlaying && !isPaused) {
+          currentIndex++;
+          speakNext();
+        }
+      };
+
+      utterance.onerror = (e) => {
+        if (e.error !== 'interrupted' && e.error !== 'canceled') {
+          statusEl.textContent = `朗读出错: ${e.error}`;
+          resetState();
+        }
+      };
+
+      statusEl.textContent = `正在朗读 (${currentIndex + 1}/${chunks.length}): ${chunks[currentIndex].slice(0, 40)}...`;
+      synth.speak(utterance);
+    }
+
+    playBtn.addEventListener('click', () => {
+      const text = textInput.value.trim();
+      if (!text) {
+        statusEl.textContent = '请先输入要朗读的文本。';
+        return;
+      }
+      synth.cancel();
+      chunks = splitText(text);
+      currentIndex = 0;
+      isPlaying = true;
+      isPaused = false;
+      updateButtons();
+      speakNext();
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (!isPlaying) return;
+      if (isPaused) {
+        synth.resume();
+        isPaused = false;
+        statusEl.textContent = `继续朗读 (${currentIndex + 1}/${chunks.length})...`;
+      } else {
+        synth.pause();
+        isPaused = true;
+        statusEl.textContent = '已暂停。';
+      }
+      updateButtons();
+    });
+
+    stopBtn.addEventListener('click', () => {
+      isPlaying = false;
+      isPaused = false;
+      synth.cancel();
+      statusEl.textContent = '已停止朗读。';
+      resetState();
+    });
+  </script>
+</body>
+</html>
