@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>全平台多语言网页/文本朗读器（手机兼容修复+多广告位版）</title>
+  <title>全平台多语言网页/文本朗读与翻译器</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -27,7 +27,7 @@
     .side-ad-col { width: 180px; flex-shrink: 0; position: sticky; top: 20px; }
     @media (max-width: 1120px) { .side-ad-col { display: none; } }
 
-    .main-col { width: 100%; max-width: 760px; }
+    .main-col { width: 100%; max-width: 780px; }
     .container {
       width: 100%; background: var(--card); padding: 22px; border-radius: 16px;
       box-shadow: 0 4px 20px rgba(0,0,0,0.08);
@@ -41,12 +41,58 @@
 
     .group { margin-bottom: 16px; }
     label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     input[type="url"], select, textarea {
       width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
     }
     .row > input[type="url"] { flex: 1; min-width: 200px; }
-    textarea { min-height: 160px; resize: vertical; line-height: 1.6; }
+    textarea { min-height: 140px; resize: vertical; line-height: 1.6; }
+
+    /* 只读译文框专属样式 */
+    textarea.readonly-box {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      cursor: default;
+    }
+    textarea.readonly-box:focus { outline: none; border-color: #94a3b8; }
+
+    /* 翻译控制面板 */
+    .translate-panel {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .translate-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .detected-badge {
+      display: inline-block;
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .inline-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      margin-bottom: 0;
+    }
+    .inline-check input { width: auto; cursor: pointer; }
+
     button {
       padding: 10px 16px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600;
       cursor: pointer; background: var(--primary); color: #fff; transition: background 0.2s;
@@ -57,6 +103,8 @@
     button.secondary:hover { background: #cbd5e1; }
     button.danger { background: #ef4444; }
     button.danger:hover { background: #dc2626; }
+    button.small-btn { padding: 6px 12px; font-size: 0.82rem; }
+
     .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .slider-item input { width: 100%; }
     .status {
@@ -107,31 +155,84 @@
       <div class="ad-slot ad-slot-top" data-slot="top_banner" data-size="728×90 / 自适应顶部横幅"></div>
 
       <div class="container">
-        <h1>🔊 全平台多语言朗读器</h1>
+        <h1>🔊 全平台多语言朗读 & 翻译器</h1>
 
         <!-- 手机环境诊断提示栏 -->
         <div class="diag-bar" id="diagBar">正在检测当前设备语音与网络环境...</div>
 
-        <!-- 网页提取区 -->
+        <!-- 1. 网页提取区 -->
         <div class="group">
           <label for="urlInput">1. 输入网页链接（自动多线路抓取正文）</label>
           <div class="row">
             <input type="url" id="urlInput" placeholder="https://example.com/article" />
             <button id="fetchBtn" class="secondary">提取网页内容</button>
           </div>
-          <div class="hint">提示：需通过 https:// 网址访问本工具才能稳定抓取网页（本地直接打开文件会被手机拦截）。</div>
+          <div class="hint">提示：需通过 https:// 网址访问才能稳定抓取网页（本地直接打开文件可能会被手机拦截）。</div>
         </div>
 
-        <!-- 文本内容区 -->
+        <!-- 2. 原文录入文本框 -->
         <div class="group">
-          <label for="textInput">2. 朗读内容（可直接输入或粘贴）</label>
-          <textarea id="textInput" placeholder="请在这里粘贴你想朗读的文本...">你好！这是一个全平台通用的网页和文本朗读器。你可以选择粤语、普通话、英语或日语来朗读内容。</textarea>
+          <label for="textInput">2. 原文录入框（可直接输入、粘贴或通过上方提取）</label>
+          <textarea id="textInput" placeholder="请在这里输入或粘贴任意语言的文字...">Hello! Welcome to this cross-platform web and text translator & reader. You can paste any article here and automatically translate it into Cantonese or other languages.</textarea>
         </div>
 
-        <!-- 语言与发音人选择 -->
+        <!-- 3. 新增：自动识别 + 翻译控制 + 不可修改文本框 -->
+        <div class="translate-panel">
+          <div class="translate-header">
+            <div class="row" style="gap: 8px;">
+              <strong style="font-size: 0.92rem;">🌐 识别与翻译结果</strong>
+              <span class="detected-badge" id="detectedBadge">🔍 识别语种：待检测</span>
+            </div>
+            <label class="inline-check">
+              <input type="checkbox" id="autoTranslateCheck" checked />
+              输入后自动翻译
+            </label>
+          </div>
+
+          <!-- 手动选择源语言 / 目标语言 + 翻译按钮 -->
+          <div class="row" style="margin-bottom: 10px;">
+            <div style="flex: 1; min-width: 140px;">
+              <select id="srcLangSelect" title="选择原文语言">
+                <option value="auto">源语言：自动识别</option>
+                <option value="en">源语言：英语 (en)</option>
+                <option value="zh-CN">源语言：简体中文 (zh-CN)</option>
+                <option value="zh-TW">源语言：繁体中文 (zh-TW)</option>
+                <option value="yue">源语言：粤语 (yue)</option>
+                <option value="ja">源语言：日语 (ja)</option>
+                <option value="ko">源语言：韩语 (ko)</option>
+              </select>
+            </div>
+            <span style="color:#64748b; font-weight:bold;">➔</span>
+            <div style="flex: 1; min-width: 150px;">
+              <select id="targetLangSelect" title="选择翻译目标语言">
+                <option value="yue">译成：粤语 (yue)</option>
+                <option value="zh-HK">译成：繁体中文 (zh-HK)</option>
+                <option value="zh-CN">译成：简体中文 (zh-CN)</option>
+                <option value="en">译成：英语 (en)</option>
+                <option value="ja">译成：日语 (ja)</option>
+                <option value="ko">译成：韩语 (ko)</option>
+              </select>
+            </div>
+            <button id="translateBtn" class="small-btn">立即翻译</button>
+            <button id="copyTransBtn" class="secondary small-btn">复制译文</button>
+          </div>
+
+          <label for="translatedOutput" style="font-size:0.82rem; color:#475569; margin-bottom:4px;">
+            🔒 译文展示框（只读，不可修改）
+          </label>
+          <textarea
+            id="translatedOutput"
+            class="readonly-box"
+            readonly
+            placeholder="自动识别或手动翻译后的内容将显示在此处（只读不可修改）..."
+          ></textarea>
+          <div class="hint" id="translateStatusHint">等待翻译...</div>
+        </div>
+
+        <!-- 4. 朗读语言与发音人选择 -->
         <div class="group row">
           <div style="flex: 1; min-width: 180px;">
-            <label for="langSelect">3. 筛选语言</label>
+            <label for="langSelect">3. 朗读筛选语言</label>
             <select id="langSelect">
               <option value="all">全部可用语言</option>
               <option value="zh-HK">粤语 (香港 zh-HK)</option>
@@ -158,6 +259,14 @@
             <label>音调: <span id="pitchVal">1.0</span></label>
             <input type="range" id="pitchInput" min="0.5" max="2.0" step="0.1" value="1.0" />
           </div>
+        </div>
+
+        <!-- 朗读来源切换 -->
+        <div class="group">
+          <label class="inline-check">
+            <input type="checkbox" id="readTranslatedCheck" checked />
+            开始朗读时，优先朗读上方“只读译文框”内容（若译文为空则朗读原文）
+          </label>
         </div>
 
         <!-- 播放控制 -->
@@ -192,7 +301,7 @@
     /* ================= 1. 广告配置区 ================= */
     const AD_SYSTEM_SETTINGS = {
       remoteConfigUrl: '',
-      previewPlaceholders: true // 正式上线改 false
+      previewPlaceholders: true // 正式上线改为 false
     };
 
     const DEFAULT_AD_CONFIG = {
@@ -292,7 +401,208 @@
       document.getElementById('stickyAdWrapper').classList.remove('is-visible');
     });
 
-    /* ================= 2. 设备诊断与语音修复逻辑 ================= */
+    /* ================= 2. 语种识别 + 翻译模块 ================= */
+    const textInput = document.getElementById('textInput');
+    const translatedOutput = document.getElementById('translatedOutput');
+    const srcLangSelect = document.getElementById('srcLangSelect');
+    const targetLangSelect = document.getElementById('targetLangSelect');
+    const autoTranslateCheck = document.getElementById('autoTranslateCheck');
+    const translateBtn = document.getElementById('translateBtn');
+    const copyTransBtn = document.getElementById('copyTransBtn');
+    const detectedBadge = document.getElementById('detectedBadge');
+    const translateStatusHint = document.getElementById('translateStatusHint');
+    const readTranslatedCheck = document.getElementById('readTranslatedCheck');
+
+    const LANG_NAMES = {
+      'yue': '粤语',
+      'zh-HK': '繁体中文(香港)',
+      'zh-TW': '繁体中文(台湾)',
+      'zh-CN': '简体中文',
+      'zh': '中文',
+      'en': '英语',
+      'ja': '日语',
+      'ko': '韩语',
+      'fr': '法语',
+      'de': '德语',
+      'es': '西班牙语'
+    };
+
+    function formatLangName(code) {
+      if (!code) return '未知';
+      return LANG_NAMES[code] || LANG_NAMES[code.split('-')[0]] || code;
+    }
+
+    // 本地快速语种预识别（无网络/输入时即时响应）
+    function detectLocalLang(text) {
+      const s = text.trim();
+      if (!s) return null;
+      if (/[\u3040-\u309F\u30A0-\u30FF]/.test(s)) return 'ja';
+      if (/[\uAC00-\uD7AF\u1100-\u11FF]/.test(s)) return 'ko';
+      if (/[佢喺嘅咗唔咩咁啲睇講聽搵嘢乜]/.test(s)) return 'yue';
+      if (/[\u4E00-\u9FFF]/.test(s)) return 'zh-CN';
+      if (/[a-zA-Z]/.test(s)) return 'en';
+      return 'auto';
+    }
+
+    // 将长文本安全拆分成不超过 maxLen 字符的片段，避免超出 GET URL 长度限制
+    function chunkForTranslate(text, maxLen = 800) {
+      const paragraphs = text.split(/\n+/);
+      const result = [];
+      let buf = '';
+      for (const p of paragraphs) {
+        if ((buf + '\n' + p).length > maxLen) {
+          if (buf) result.push(buf.trim());
+          if (p.length > maxLen) {
+            const sentences = p.match(/[^。！？.!?\s]+[\s。！？.!?]*/g) || [p];
+            let sBuf = '';
+            for (const sent of sentences) {
+              if ((sBuf + sent).length > maxLen) {
+                if (sBuf) result.push(sBuf.trim());
+                sBuf = sent;
+              } else {
+                sBuf += sent;
+              }
+            }
+            if (sBuf) result.push(sBuf.trim());
+            buf = '';
+          } else {
+            buf = p;
+          }
+        } else {
+          buf = buf ? `${buf}\n${p}` : p;
+        }
+      }
+      if (buf) result.push(buf.trim());
+      return result;
+    }
+
+    // 线路 1：Google 免费翻译接口（支持 sl=auto 自动识别 + yue 粤语）
+    async function translateViaGoogle(text, sl, tl) {
+      const chunks = chunkForTranslate(text, 900);
+      const out = [];
+      let detected = sl;
+
+      for (const chunk of chunks) {
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(chunk)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data[2]) detected = data[2];
+        const translatedPart = (data[0] || []).map(item => item[0] || '').join('');
+        out.push(translatedPart);
+      }
+      return { translatedText: out.join('\n'), detectedLang: detected };
+    }
+
+    // 线路 2：MyMemory 备用接口（防止部分网络环境连不上 Google）
+    async function translateViaMyMemory(text, sl, tl) {
+      let resolvedSrc = sl === 'auto' ? (detectLocalLang(text) || 'en') : sl;
+      if (resolvedSrc === 'yue') resolvedSrc = 'zh-HK';
+      let resolvedTarget = tl === 'yue' ? 'zh-HK' : tl;
+      if (resolvedSrc === resolvedTarget) {
+        return { translatedText: text, detectedLang: resolvedSrc };
+      }
+
+      const chunks = chunkForTranslate(text, 380);
+      const out = [];
+      for (const chunk of chunks) {
+        const pair = `${resolvedSrc}|${resolvedTarget}`;
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=${encodeURIComponent(pair)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data.responseStatus !== 200) throw new Error(data.responseDetails || 'MyMemory 限制');
+        out.push(data.responseData.translatedText);
+      }
+      return { translatedText: out.join('\n'), detectedLang: resolvedSrc };
+    }
+
+    let translateReqId = 0;
+    let autoTransTimer = null;
+
+    async function runTranslation() {
+      const rawText = textInput.value.trim();
+      if (!rawText) {
+        translatedOutput.value = '';
+        detectedBadge.textContent = '🔍 识别语种：待输入';
+        translateStatusHint.textContent = '请输入文本后进行识别与翻译。';
+        return;
+      }
+
+      const reqId = ++translateReqId;
+      const sl = srcLangSelect.value;
+      const tl = targetLangSelect.value;
+
+      // 先给出本地快速识别提示
+      const localGuess = sl === 'auto' ? detectLocalLang(rawText) : sl;
+      detectedBadge.textContent = `🔍 识别语种：${formatLangName(localGuess)} (${localGuess || 'auto'})`;
+      translateStatusHint.textContent = '⏳ 正在识别并翻译中...';
+      translateBtn.disabled = true;
+
+      try {
+        let result;
+        try {
+          result = await translateViaGoogle(rawText, sl, tl);
+        } catch (googleErr) {
+          translateStatusHint.textContent = '⏳ 主翻译线路不可用，正切换备用翻译线路...';
+          result = await translateViaMyMemory(rawText, sl, tl);
+        }
+
+        // 防止旧请求覆盖新请求结果
+        if (reqId !== translateReqId) return;
+
+        translatedOutput.value = result.translatedText;
+        const finalLang = sl === 'auto' ? result.detectedLang : sl;
+        detectedBadge.textContent = `🔍 识别语种：${formatLangName(finalLang)} (${finalLang})`;
+        translateStatusHint.textContent = `✅ 已翻译为【${formatLangName(tl)}】（只读保护已开启）。`;
+      } catch (err) {
+        if (reqId !== translateReqId) return;
+        translateStatusHint.textContent = `❌ 翻译失败（${err.message}）。如果你以本地 file:// 打开或网络受限，建议部署到 https:// 环境。`;
+      } finally {
+        if (reqId === translateReqId) translateBtn.disabled = false;
+      }
+    }
+
+    function handleSourceTextChange() {
+      const raw = textInput.value.trim();
+      if (!raw) {
+        detectedBadge.textContent = '🔍 识别语种：待输入';
+        translatedOutput.value = '';
+        return;
+      }
+      const localGuess = srcLangSelect.value === 'auto' ? detectLocalLang(raw) : srcLangSelect.value;
+      detectedBadge.textContent = `🔍 预识别：${formatLangName(localGuess)}`;
+
+      if (autoTranslateCheck.checked) {
+        clearTimeout(autoTransTimer);
+        translateStatusHint.textContent = '⌨️ 检测到文本变动，即将自动翻译...';
+        autoTransTimer = setTimeout(runTranslation, 800);
+      }
+    }
+
+    textInput.addEventListener('input', handleSourceTextChange);
+    srcLangSelect.addEventListener('change', () => {
+      if (autoTranslateCheck.checked) runTranslation();
+    });
+    targetLangSelect.addEventListener('change', () => {
+      if (autoTranslateCheck.checked) runTranslation();
+    });
+    translateBtn.addEventListener('click', runTranslation);
+
+    copyTransBtn.addEventListener('click', async () => {
+      const val = translatedOutput.value.trim();
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        copyTransBtn.textContent = '✅ 已复制';
+        setTimeout(() => copyTransBtn.textContent = '复制译文', 1500);
+      } catch (e) {
+        translatedOutput.select();
+        document.execCommand('copy');
+      }
+    });
+
+    /* ================= 3. 设备诊断与网页抓取逻辑 ================= */
     const synth = window.speechSynthesis;
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
@@ -301,7 +611,6 @@
     const diagBar = document.getElementById('diagBar');
     const urlInput = document.getElementById('urlInput');
     const fetchBtn = document.getElementById('fetchBtn');
-    const textInput = document.getElementById('textInput');
     const langSelect = document.getElementById('langSelect');
     const voiceSelect = document.getElementById('voiceSelect');
     const rateInput = document.getElementById('rateInput');
@@ -324,25 +633,17 @@
 
     function updateDiagnostic() {
       const issues = [];
-      if (!('speechSynthesis' in window)) {
-        issues.push('当前浏览器不支持网页语音 API');
-      }
-      if (isWeChat) {
-        issues.push('检测到你在微信/内置浏览器打开，可能会屏蔽声音和抓包，请点右上角选“在浏览器打开”');
-      }
-      if (isLocalFile && isMobile) {
-        issues.push('你正在用手机本地文件(file://)打开，手机浏览器可能会拦截“提取网页”的网络请求，建议部署到网页空间用 https:// 访问');
-      }
-      if (voices.length === 0) {
-        issues.push('暂未检测到系统可用语音包（部分安卓机需在系统“设置->无障碍->文字转语音”启用引擎并下载语音）');
-      }
+      if (!('speechSynthesis' in window)) issues.push('当前浏览器不支持网页语音 API');
+      if (isWeChat) issues.push('检测到微信内置浏览器，请点右上角选“在浏览器打开”');
+      if (isLocalFile && isMobile) issues.push('当前为手机本地 file:// 打开，抓取网页/翻译请求可能被拦截，建议部署为 https:// 网址');
+      if (voices.length === 0) issues.push('暂未检测到系统可用语音包');
 
       if (issues.length > 0) {
         diagBar.className = 'diag-bar warn';
         diagBar.innerHTML = '⚠️ <strong>设备诊断提醒：</strong><br>• ' + issues.join('<br>• ');
       } else {
         diagBar.className = 'diag-bar';
-        diagBar.textContent = `✅ 设备环境正常：检测到 ${voices.length} 个系统语音包（${isMobile ? '移动端模式' : '桌面端模式'}）。`;
+        diagBar.textContent = `✅ 设备环境正常：检测到 ${voices.length} 个系统语音包（${isMobile ? '移动端' : '桌面端'}）。`;
       }
     }
 
@@ -354,18 +655,17 @@
     }
 
     function renderVoiceOptions() {
-      const filter = langSelect.value;
+      const filter = langSelect.value.toLowerCase().replace('-', '_');
       voiceSelect.innerHTML = '';
-      const filtered = voices.filter(v =>
-        filter === 'all' || v.lang.toLowerCase().startsWith(filter.toLowerCase())
-      );
+      const filtered = voices.filter(v => {
+        if (filter === 'all') return true;
+        return v.lang.toLowerCase().replace('-', '_').startsWith(filter);
+      });
 
       if (filtered.length === 0) {
         const opt = document.createElement('option');
         opt.value = '';
-        opt.textContent = voices.length === 0
-          ? '未检测到语音包（将尝试默认发声）'
-          : '该语言无专属语音包（将使用系统默认语音）';
+        opt.textContent = '使用系统默认语音通道';
         voiceSelect.appendChild(opt);
         return;
       }
@@ -382,7 +682,6 @@
       synth.onvoiceschanged = loadVoices;
     }
     loadVoices();
-    // 兼容部分手机浏览器异步延迟加载语音列表
     setTimeout(loadVoices, 600);
     setTimeout(loadVoices, 1800);
 
@@ -395,27 +694,29 @@
     rateInput.addEventListener('input', () => rateVal.textContent = rateInput.value);
     pitchInput.addEventListener('input', () => pitchVal.textContent = pitchInput.value);
 
-    // 唤醒 iOS / 移动端音频上下文
+    // 首次加载触发一次初始示例文本的自动识别与翻译
+    if (textInput.value.trim()) {
+      handleSourceTextChange();
+    }
+
     function unlockMobileAudio() {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
-        if (sharedAudioCtx.state === 'suspended') {
-          sharedAudioCtx.resume().catch(() => {});
-        }
+        if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
       } catch (e) {}
     }
 
-    /* ================= 3. 三线路自适应抓取网页内容 ================= */
+    // 三线路网页抓取
     function cleanMarkdownForSpeech(md) {
       return md
         .replace(/^Title:.*\n/im, '')
         .replace(/^URL Source:.*\n/im, '')
         .replace(/^Markdown Content:\n/im, '')
-        .replace(/!\[.*?\]\(.*?\)/g, '')          // 移除图片语法
-        .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1') // 保留链接文字，去掉URL
-        .replace(/[#*`>~_-]{2,}/g, ' ')           // 去掉多余 Markdown 符号
+        .replace(/!\[.*?\]\(.*?\)/g, '')
+        .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1')
+        .replace(/[#*`>~_-]{2,}/g, ' ')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
     }
@@ -448,40 +749,18 @@
       statusEl.textContent = '正在通过多线路尝试提取网页正文...';
 
       const strategies = [
-        {
-          name: 'Jina Reader',
-          run: async () => {
-            const md = await fetchWithTimeout(`https://r.jina.ai/${url}`);
-            return cleanMarkdownForSpeech(md);
-          }
-        },
-        {
-          name: 'AllOrigins',
-          run: async () => {
-            const html = await fetchWithTimeout(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
-            return extractTextFromHtml(html);
-          }
-        },
-        {
-          name: 'CodeTabs',
-          run: async () => {
-            const html = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`);
-            return extractTextFromHtml(html);
-          }
-        }
+        { name: 'Jina Reader', run: async () => cleanMarkdownForSpeech(await fetchWithTimeout(`https://r.jina.ai/${url}`)) },
+        { name: 'AllOrigins', run: async () => extractTextFromHtml(await fetchWithTimeout(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`)) },
+        { name: 'CodeTabs', run: async () => extractTextFromHtml(await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`)) }
       ];
 
       let successText = '';
       const errors = [];
-
       for (const s of strategies) {
         try {
           statusEl.textContent = `正在尝试线路 [${s.name}] 提取网页...`;
           const text = await s.run();
-          if (text && text.length > 20) {
-            successText = text;
-            break;
-          }
+          if (text && text.length > 20) { successText = text; break; }
         } catch (err) {
           errors.push(`${s.name}: ${err.message}`);
         }
@@ -490,16 +769,14 @@
       if (successText) {
         textInput.value = successText;
         statusEl.textContent = `✅ 网页内容提取成功！共 ${successText.length} 字。`;
+        handleSourceTextChange(); // 提取完成后自动触发语种识别与翻译
       } else {
-        const extraTip = isLocalFile
-          ? '（检测到你正以手机本地文件方式打开，手机浏览器会禁止发起网络请求；请把 HTML 上传到服务器通过 https:// 访问，或直接复制文字粘贴）'
-          : '（可能目标网站禁止外部代理访问，或手机当前网络无法连接代理，建议直接复制网页文字粘贴）';
-        statusEl.textContent = `❌ 所有抓取线路均失败。${extraTip} 错误详情：${errors.join(' | ')}`;
+        statusEl.textContent = `❌ 抓取失败（${errors.join(' | ')}）。请直接复制网页文字粘贴。`;
       }
       fetchBtn.disabled = false;
     });
 
-    /* ================= 4. 稳健分段朗读引擎 ================= */
+    /* ================= 4. 朗读引擎 ================= */
     function splitText(text) {
       const matches = text.match(/[^。！？.!?\n]+[。！？.!?\n]*/g);
       return matches ? matches.map(s => s.trim()).filter(Boolean) : [text];
@@ -519,24 +796,19 @@
       currentIndex = 0;
       chunks = [];
       window._activeUtterance = null;
-      if (currentAudioAd) {
-        currentAudioAd.pause();
-        currentAudioAd = null;
-      }
+      if (currentAudioAd) { currentAudioAd.pause(); currentAudioAd = null; }
       updateButtons();
     }
 
     function playPreRollThenStart(preRollAd) {
       isPlayingPreRoll = true;
       statusEl.textContent = '🎙️ 正在播报赞助商信息...';
-
       const finishPreRoll = () => {
         if (!isPlaying) return;
         isPlayingPreRoll = false;
         currentAudioAd = null;
         speakNext();
       };
-
       if (preRollAd.type === 'audio_file' && preRollAd.audioUrl) {
         currentAudioAd = new Audio(preRollAd.audioUrl);
         currentAudioAd.onended = finishPreRoll;
@@ -546,12 +818,7 @@
         const utt = new SpeechSynthesisUtterance(preRollAd.text);
         window._activeUtterance = utt;
         const selectedVoice = voices.find(v => v.voiceURI === voiceSelect.value);
-        if (selectedVoice) {
-          utt.voice = selectedVoice;
-          utt.lang = selectedVoice.lang;
-        } else if (langSelect.value !== 'all') {
-          utt.lang = langSelect.value;
-        }
+        if (selectedVoice) { utt.voice = selectedVoice; utt.lang = selectedVoice.lang; }
         utt.onend = finishPreRoll;
         utt.onerror = finishPreRoll;
         synth.speak(utt);
@@ -571,7 +838,6 @@
 
       const textChunk = chunks[currentIndex];
       const utterance = new SpeechSynthesisUtterance(textChunk);
-      // 挂载到全局，防止手机浏览器在中途垃圾回收该对象导致无声
       window._activeUtterance = utterance;
 
       const selectedVoice = voices.find(v => v.voiceURI === voiceSelect.value);
@@ -581,37 +847,42 @@
       } else if (langSelect.value !== 'all') {
         utterance.lang = langSelect.value;
       }
-
       utterance.rate = parseFloat(rateInput.value);
       utterance.pitch = parseFloat(pitchInput.value);
 
       const startTime = Date.now();
       let started = false;
-
-      utterance.onstart = () => {
-        started = true;
-      };
+      utterance.onstart = () => { started = true; };
 
       utterance.onend = () => {
         if (!isPlaying || isPaused) return;
-        const elapsed = Date.now() - startTime;
-
-        // 关键：检测“瞬间秒跳且无声”的移动端假播放故障
-        if (textChunk.length > 8 && elapsed < 150 && !started) {
-          statusEl.innerHTML = '⚠️ <strong>朗读被系统静音跳过：</strong>手机底层语音引擎未正常出声。请检查：<br>1) iPhone 是否关闭了侧边静音键并调大媒体音量；<br>2) 是否在微信内打开（请改用 Safari / Chrome）；<br>3) 安卓机请在“设置 -> 无障碍 -> 文字转语音”中安装或启用语音数据。';
+        if (textChunk.length > 8 && (Date.now() - startTime) < 150 && !started) {
+          statusEl.innerHTML = '⚠️ <strong>朗读被系统静音跳过</strong>，请检查手机静音键、浏览器或 TTS 语音设置。';
           resetState();
           return;
         }
-
         currentIndex++;
         speakNext();
       };
 
       utterance.onerror = (e) => {
-        if (e.error !== 'interrupted' && e.error !== 'canceled') {
-          statusEl.textContent = `朗读出错 (${e.error})，请检查手机语音设置或更换浏览器。`;
-          resetState();
+        if (e.error === 'interrupted' || e.error === 'canceled') return;
+        if (e.error === 'synthesis-failed' && !utterance._retried) {
+          statusEl.textContent = '⚠️ 正在切换至系统默认语音通道重试...';
+          const fallback = new SpeechSynthesisUtterance(textChunk);
+          fallback._retried = true;
+          fallback.rate = parseFloat(rateInput.value);
+          window._activeUtterance = fallback;
+          fallback.onend = () => { if (isPlaying && !isPaused) { currentIndex++; speakNext(); } };
+          fallback.onerror = (err2) => {
+            statusEl.textContent = `❌ 手机底层引擎仍报错 (${err2.error})。`;
+            resetState();
+          };
+          synth.speak(fallback);
+          return;
         }
+        statusEl.textContent = `朗读出错 (${e.error})。`;
+        resetState();
       };
 
       statusEl.textContent = `正在朗读 (${currentIndex + 1}/${chunks.length}): ${textChunk.slice(0, 40)}...`;
@@ -619,15 +890,15 @@
     }
 
     playBtn.addEventListener('click', () => {
-      if (!synth) {
-        statusEl.textContent = '当前浏览器不支持语音朗读功能。';
-        return;
-      }
-      const text = textInput.value.trim();
+      if (!synth) { statusEl.textContent = '当前浏览器不支持语音朗读功能。'; return; }
+
+      // 决定朗读译文还是原文
+      const useTranslated = readTranslatedCheck.checked && translatedOutput.value.trim().length > 0;
+      const text = useTranslated ? translatedOutput.value.trim() : textInput.value.trim();
+
       if (!text) { statusEl.textContent = '请先输入要朗读的文本。'; return; }
 
       unlockMobileAudio();
-
       chunks = splitText(text);
       currentIndex = 0;
       isPlaying = true;
@@ -637,19 +908,14 @@
       const startReading = () => {
         if (!isPlaying) return;
         const preRollAd = adManager.getPreRollAd(langSelect.value);
-        if (preRollAd) {
-          playPreRollThenStart(preRollAd);
-        } else {
-          speakNext();
-        }
+        if (preRollAd) playPreRollThenStart(preRollAd);
+        else speakNext();
       };
 
-      // 修复核心：只有真正在播/排队时才调用 cancel()，并短暂延迟后再 speak，避免把新句子一起取消
       if (synth.speaking || synth.pending) {
         synth.cancel();
         setTimeout(startReading, 100);
       } else {
-        // 初次点击必须同步在 click 事件里触发 speak()，才能满足 iOS Safari 安全限制
         startReading();
       }
     });
@@ -658,26 +924,15 @@
       if (!isPlaying) return;
       if (isPaused) {
         isPaused = false;
-        if (currentAudioAd) {
-          currentAudioAd.play();
-        } else if (isMobile) {
-          // 手机端浏览器 native pause/resume 普遍有 Bug，改用重播当前句更稳
-          speakNext();
-        } else {
-          synth.resume();
-        }
-        statusEl.textContent = isPlayingPreRoll
-          ? '继续播报赞助信息...'
-          : `继续朗读 (${currentIndex + 1}/${chunks.length})...`;
+        if (currentAudioAd) currentAudioAd.play();
+        else if (isMobile) speakNext();
+        else synth.resume();
+        statusEl.textContent = isPlayingPreRoll ? '继续播报赞助信息...' : `继续朗读 (${currentIndex + 1}/${chunks.length})...`;
       } else {
         isPaused = true;
-        if (currentAudioAd) {
-          currentAudioAd.pause();
-        } else if (isMobile) {
-          synth.cancel();
-        } else {
-          synth.pause();
-        }
+        if (currentAudioAd) currentAudioAd.pause();
+        else if (isMobile) synth.cancel();
+        else synth.pause();
         statusEl.textContent = '已暂停。';
       }
       updateButtons();
