@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>全平台多语言网页/文本朗读器</title>
+  <title>全平台多语言网页/文本朗读器（手机兼容修复+多广告位版）</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -14,9 +14,31 @@
       --border: #cbd5e1;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); display: flex; justify-content: center; }
-    .container { width: 100%; max-width: 720px; background: var(--card); padding: 24px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
-    h1 { margin-top: 0; font-size: 1.4rem; display: flex; align-items: center; gap: 8px; }
+    body { margin: 0; padding: 20px 16px 100px; background: var(--bg); color: var(--text); }
+
+    .page-layout {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 20px;
+      max-width: 1260px;
+      margin: 0 auto;
+    }
+    .side-ad-col { width: 180px; flex-shrink: 0; position: sticky; top: 20px; }
+    @media (max-width: 1120px) { .side-ad-col { display: none; } }
+
+    .main-col { width: 100%; max-width: 760px; }
+    .container {
+      width: 100%; background: var(--card); padding: 22px; border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    }
+    h1 { margin-top: 0; font-size: 1.35rem; display: flex; align-items: center; gap: 8px; }
+    .diag-bar {
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
+      padding: 10px 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 16px; line-height: 1.5;
+    }
+    .diag-bar.warn { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
     .group { margin-bottom: 16px; }
     label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -24,7 +46,7 @@
       width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
     }
     .row > input[type="url"] { flex: 1; min-width: 200px; }
-    textarea { min-height: 180px; resize: vertical; line-height: 1.6; }
+    textarea { min-height: 160px; resize: vertical; line-height: 1.6; }
     button {
       padding: 10px 16px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600;
       cursor: pointer; background: var(--primary); color: #fff; transition: background 0.2s;
@@ -39,75 +61,244 @@
     .slider-item input { width: 100%; }
     .status {
       margin-top: 16px; padding: 12px; background: #f1f5f9; border-radius: 8px;
-      font-size: 0.88rem; color: #475569; min-height: 44px; word-break: break-all;
+      font-size: 0.88rem; color: #475569; min-height: 44px; word-break: break-word; line-height: 1.5;
     }
     .hint { font-size: 0.8rem; color: #64748b; margin-top: 4px; }
+
+    /* 广告位样式 */
+    .ad-slot { display: none; width: 100%; overflow: hidden; border-radius: 8px; position: relative; }
+    .ad-slot.is-visible { display: block; }
+    .ad-slot-top { margin-bottom: 16px; }
+    .ad-slot-mid { margin: 20px 0 6px; }
+    .ad-placeholder {
+      border: 2px dashed #94a3b8; background: #f1f5f9; color: #64748b; font-size: 0.82rem;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 12px; border-radius: 8px; line-height: 1.5;
+    }
+    .ad-placeholder strong { color: #334155; }
+    .ad-badge {
+      position: absolute; top: 4px; right: 4px; background: rgba(15, 23, 42, 0.65);
+      color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 4px; pointer-events: none; z-index: 2;
+    }
+    .sticky-ad-wrapper {
+      position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255, 255, 255, 0.96);
+      border-top: 1px solid #e2e8f0; box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+      padding: 8px 40px 8px 16px; z-index: 1000; display: none; justify-content: center; align-items: center;
+    }
+    .sticky-ad-wrapper.is-visible { display: flex; }
+    .sticky-ad-inner { width: 100%; max-width: 728px; }
+    .sticky-close-btn {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: #e2e8f0; color: #475569; width: 24px; height: 24px; padding: 0;
+      border-radius: 50%; font-size: 14px; line-height: 24px;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>🔊 全平台多语言朗读器</h1>
 
-    <!-- 网页提取区 -->
-    <div class="group">
-      <label for="urlInput">1. 输入网页链接（可选，抓取网页文字）</label>
-      <div class="row">
-        <input type="url" id="urlInput" placeholder="https://example.com/article" />
-        <button id="fetchBtn" class="secondary">提取网页内容</button>
+  <div class="page-layout">
+    <!-- 【广告位 1】桌面端左侧边栏 -->
+    <aside class="side-ad-col">
+      <div class="ad-slot" data-slot="side_left" data-size="180×500 侧边竖幅"></div>
+    </aside>
+
+    <main class="main-col">
+      <!-- 【广告位 2】页面顶部横幅 -->
+      <div class="ad-slot ad-slot-top" data-slot="top_banner" data-size="728×90 / 自适应顶部横幅"></div>
+
+      <div class="container">
+        <h1>🔊 全平台多语言朗读器</h1>
+
+        <!-- 手机环境诊断提示栏 -->
+        <div class="diag-bar" id="diagBar">正在检测当前设备语音与网络环境...</div>
+
+        <!-- 网页提取区 -->
+        <div class="group">
+          <label for="urlInput">1. 输入网页链接（自动多线路抓取正文）</label>
+          <div class="row">
+            <input type="url" id="urlInput" placeholder="https://example.com/article" />
+            <button id="fetchBtn" class="secondary">提取网页内容</button>
+          </div>
+          <div class="hint">提示：需通过 https:// 网址访问本工具才能稳定抓取网页（本地直接打开文件会被手机拦截）。</div>
+        </div>
+
+        <!-- 文本内容区 -->
+        <div class="group">
+          <label for="textInput">2. 朗读内容（可直接输入或粘贴）</label>
+          <textarea id="textInput" placeholder="请在这里粘贴你想朗读的文本...">你好！这是一个全平台通用的网页和文本朗读器。你可以选择粤语、普通话、英语或日语来朗读内容。</textarea>
+        </div>
+
+        <!-- 语言与发音人选择 -->
+        <div class="group row">
+          <div style="flex: 1; min-width: 180px;">
+            <label for="langSelect">3. 筛选语言</label>
+            <select id="langSelect">
+              <option value="all">全部可用语言</option>
+              <option value="zh-HK">粤语 (香港 zh-HK)</option>
+              <option value="zh-CN">普通话 (zh-CN)</option>
+              <option value="zh-TW">国语 (台湾 zh-TW)</option>
+              <option value="en">英语 (English)</option>
+              <option value="ja">日语 (日本語)</option>
+              <option value="ko">韩语 (한국어)</option>
+            </select>
+          </div>
+          <div style="flex: 2; min-width: 240px;">
+            <label for="voiceSelect">4. 选择发音人（语音包）</label>
+            <select id="voiceSelect"></select>
+          </div>
+        </div>
+
+        <!-- 语速与音调 -->
+        <div class="group sliders">
+          <div class="slider-item">
+            <label>语速: <span id="rateVal">1.0</span>x</label>
+            <input type="range" id="rateInput" min="0.5" max="2.0" step="0.1" value="1.0" />
+          </div>
+          <div class="slider-item">
+            <label>音调: <span id="pitchVal">1.0</span></label>
+            <input type="range" id="pitchInput" min="0.5" max="2.0" step="0.1" value="1.0" />
+          </div>
+        </div>
+
+        <!-- 播放控制 -->
+        <div class="row">
+          <button id="playBtn">▶ 开始朗读</button>
+          <button id="pauseBtn" class="secondary" disabled>⏸ 暂停</button>
+          <button id="stopBtn" class="danger" disabled>⏹ 停止</button>
+        </div>
+
+        <!-- 【广告位 3】中部插槽 -->
+        <div class="ad-slot ad-slot-mid" data-slot="mid_banner" data-size="文章中部 / 信息流原生广告"></div>
+
+        <div class="status" id="statusEl">准备就绪。</div>
       </div>
-      <div class="hint">提示：部分网站有防爬虫/跨域保护，若无法直接提取，请直接复制网页文字粘贴到下方。</div>
-    </div>
+    </main>
 
-    <!-- 文本内容区 -->
-    <div class="group">
-      <label for="textInput">2. 朗读内容（可直接输入或粘贴）</label>
-      <textarea id="textInput" placeholder="请在这里粘贴你想朗读的文本，或通过上方提取网页内容...">你好！这是一个全平台通用的网页和文本朗读器。你可以选择粤语、普通话、英语或日语等不同语言的声音来朗读内容。</textarea>
-    </div>
+    <!-- 【广告位 4】桌面端右侧边栏 -->
+    <aside class="side-ad-col">
+      <div class="ad-slot" data-slot="side_right" data-size="180×500 侧边竖幅"></div>
+    </aside>
+  </div>
 
-    <!-- 语言与发音人选择 -->
-    <div class="group row">
-      <div style="flex: 1; min-width: 180px;">
-        <label for="langSelect">3. 筛选语言</label>
-        <select id="langSelect">
-          <option value="all">全部可用语言</option>
-          <option value="zh-HK">粤语 (香港 zh-HK)</option>
-          <option value="zh-CN">普通话 (zh-CN)</option>
-          <option value="zh-TW">国语 (台湾 zh-TW)</option>
-          <option value="en">英语 (English)</option>
-          <option value="ja">日语 (日本語)</option>
-          <option value="ko">韩语 (한국어)</option>
-        </select>
-      </div>
-      <div style="flex: 2; min-width: 240px;">
-        <label for="voiceSelect">4. 选择发音人（语音包）</label>
-        <select id="voiceSelect"></select>
-      </div>
+  <!-- 【广告位 5】底部悬浮条 -->
+  <div class="sticky-ad-wrapper" id="stickyAdWrapper">
+    <div class="sticky-ad-inner">
+      <div class="ad-slot" data-slot="sticky_bottom" data-size="底部悬浮条 (320×50 / 728×90)"></div>
     </div>
-
-    <!-- 语速与音调 -->
-    <div class="group sliders">
-      <div class="slider-item">
-        <label>语速: <span id="rateVal">1.0</span>x</label>
-        <input type="range" id="rateInput" min="0.5" max="2.0" step="0.1" value="1.0" />
-      </div>
-      <div class="slider-item">
-        <label>音调: <span id="pitchVal">1.0</span></label>
-        <input type="range" id="pitchInput" min="0.5" max="2.0" step="0.1" value="1.0" />
-      </div>
-    </div>
-
-    <!-- 播放控制 -->
-    <div class="row">
-      <button id="playBtn">▶ 开始朗读</button>
-      <button id="pauseBtn" class="secondary" disabled>⏸ 暂停</button>
-      <button id="stopBtn" class="danger" disabled>⏹ 停止</button>
-    </div>
-
-    <div class="status" id="statusEl">准备就绪。</div>
+    <button class="sticky-close-btn" id="closeStickyAdBtn" title="关闭广告">×</button>
   </div>
 
   <script>
+    /* ================= 1. 广告配置区 ================= */
+    const AD_SYSTEM_SETTINGS = {
+      remoteConfigUrl: '',
+      previewPlaceholders: true // 正式上线改 false
+    };
+
+    const DEFAULT_AD_CONFIG = {
+      slots: {
+        top_banner: [],
+        side_left: [],
+        side_right: [],
+        mid_banner: [],
+        sticky_bottom: [],
+        audio_preroll: [
+          {
+            enabled: false,
+            advertiser: 'VoiceSponsor',
+            type: 'tts_sponsor',
+            weight: 100,
+            targetLangs: ['all'],
+            text: '本次语音朗读由示例品牌赞助播出。',
+            audioUrl: ''
+          }
+        ]
+      }
+    };
+
+    class AdManager {
+      constructor(settings, fallbackConfig) {
+        this.settings = settings;
+        this.config = fallbackConfig;
+      }
+      async init(currentLang = 'all') {
+        if (this.settings.remoteConfigUrl) {
+          try {
+            const res = await fetch(this.settings.remoteConfigUrl);
+            if (res.ok) this.config = await res.json();
+          } catch (e) {}
+        }
+        this.renderAllSlots(currentLang);
+      }
+      pickAd(slotName, currentLang) {
+        const list = (this.config?.slots?.[slotName] || []).filter(ad => {
+          if (ad.enabled === false) return false;
+          const langs = ad.targetLangs || ['all'];
+          return langs.includes('all') || langs.some(l => currentLang.toLowerCase().startsWith(l.toLowerCase()));
+        });
+        if (!list.length) return null;
+        const total = list.reduce((s, a) => s + (a.weight || 1), 0);
+        let r = Math.random() * total;
+        for (const a of list) { r -= (a.weight || 1); if (r <= 0) return a; }
+        return list[0];
+      }
+      renderAllSlots(currentLang = 'all') {
+        const stickyWrapper = document.getElementById('stickyAdWrapper');
+        let hasSticky = false;
+        document.querySelectorAll('.ad-slot').forEach(el => {
+          const slotName = el.dataset.slot;
+          const sizeHint = el.dataset.size || '';
+          const ad = this.pickAd(slotName, currentLang);
+          el.innerHTML = '';
+          el.classList.remove('is-visible');
+
+          if (!ad) {
+            if (this.settings.previewPlaceholders) {
+              el.classList.add('is-visible');
+              el.innerHTML = `<div class="ad-placeholder" style="${slotName.startsWith('side_') ? 'min-height:360px;' : 'min-height:66px;'}"><strong>预留广告位：${slotName}</strong><span>${sizeHint}</span></div>`;
+              if (slotName === 'sticky_bottom') hasSticky = true;
+            }
+            return;
+          }
+          el.classList.add('is-visible');
+          if (slotName === 'sticky_bottom') hasSticky = true;
+          const badge = '<span class="ad-badge">广告</span>';
+          if (ad.type === 'image') {
+            el.innerHTML = `${badge}<a href="${ad.clickUrl}" target="_blank" rel="noopener noreferrer sponsored" style="display:block;text-align:center;"><img src="${ad.imgUrl}" alt="${ad.alt || '广告'}" style="max-width:100%;height:auto;display:block;margin:0 auto;" /></a>`;
+          } else if (ad.type === 'html') {
+            el.innerHTML = `${badge}${ad.html || ''}`;
+          } else if (ad.type === 'iframe') {
+            el.innerHTML = badge;
+            const iframe = document.createElement('iframe');
+            iframe.src = ad.iframeUrl;
+            iframe.style.width = '100%';
+            iframe.style.height = ad.height || '90px';
+            iframe.style.border = 'none';
+            iframe.loading = 'lazy';
+            iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+            el.appendChild(iframe);
+          } else if (ad.type === 'adsense') {
+            el.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${ad.adClient}" data-ad-slot="${ad.adSlot}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+            try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+          }
+        });
+        if (stickyWrapper) stickyWrapper.classList.toggle('is-visible', hasSticky);
+      }
+      getPreRollAd(currentLang) { return this.pickAd('audio_preroll', currentLang); }
+    }
+
+    const adManager = new AdManager(AD_SYSTEM_SETTINGS, DEFAULT_AD_CONFIG);
+    document.getElementById('closeStickyAdBtn').addEventListener('click', () => {
+      document.getElementById('stickyAdWrapper').classList.remove('is-visible');
+    });
+
+    /* ================= 2. 设备诊断与语音修复逻辑 ================= */
     const synth = window.speechSynthesis;
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+    const isLocalFile = window.location.protocol === 'file:' || window.location.protocol === 'content:';
+
+    const diagBar = document.getElementById('diagBar');
     const urlInput = document.getElementById('urlInput');
     const fetchBtn = document.getElementById('fetchBtn');
     const textInput = document.getElementById('textInput');
@@ -127,26 +318,54 @@
     let currentIndex = 0;
     let isPlaying = false;
     let isPaused = false;
+    let isPlayingPreRoll = false;
+    let currentAudioAd = null;
+    let sharedAudioCtx = null;
 
-    // 加载系统语音包
+    function updateDiagnostic() {
+      const issues = [];
+      if (!('speechSynthesis' in window)) {
+        issues.push('当前浏览器不支持网页语音 API');
+      }
+      if (isWeChat) {
+        issues.push('检测到你在微信/内置浏览器打开，可能会屏蔽声音和抓包，请点右上角选“在浏览器打开”');
+      }
+      if (isLocalFile && isMobile) {
+        issues.push('你正在用手机本地文件(file://)打开，手机浏览器可能会拦截“提取网页”的网络请求，建议部署到网页空间用 https:// 访问');
+      }
+      if (voices.length === 0) {
+        issues.push('暂未检测到系统可用语音包（部分安卓机需在系统“设置->无障碍->文字转语音”启用引擎并下载语音）');
+      }
+
+      if (issues.length > 0) {
+        diagBar.className = 'diag-bar warn';
+        diagBar.innerHTML = '⚠️ <strong>设备诊断提醒：</strong><br>• ' + issues.join('<br>• ');
+      } else {
+        diagBar.className = 'diag-bar';
+        diagBar.textContent = `✅ 设备环境正常：检测到 ${voices.length} 个系统语音包（${isMobile ? '移动端模式' : '桌面端模式'}）。`;
+      }
+    }
+
     function loadVoices() {
-      voices = synth.getVoices();
+      if (!synth) return;
+      voices = synth.getVoices() || [];
       renderVoiceOptions();
+      updateDiagnostic();
     }
 
     function renderVoiceOptions() {
       const filter = langSelect.value;
       voiceSelect.innerHTML = '';
-
-      const filtered = voices.filter(v => {
-        if (filter === 'all') return true;
-        return v.lang.toLowerCase().startsWith(filter.toLowerCase());
-      });
+      const filtered = voices.filter(v =>
+        filter === 'all' || v.lang.toLowerCase().startsWith(filter.toLowerCase())
+      );
 
       if (filtered.length === 0) {
         const opt = document.createElement('option');
         opt.value = '';
-        opt.textContent = '当前设备未检测到该语言的语音包（将尝试默认朗读）';
+        opt.textContent = voices.length === 0
+          ? '未检测到语音包（将尝试默认发声）'
+          : '该语言无专属语音包（将使用系统默认语音）';
         voiceSelect.appendChild(opt);
         return;
       }
@@ -159,52 +378,128 @@
       });
     }
 
-    if (speechSynthesis.onvoiceschanged !== undefined) {
-      speechSynthesis.onvoiceschanged = loadVoices;
+    if (synth && synth.onvoiceschanged !== undefined) {
+      synth.onvoiceschanged = loadVoices;
     }
     loadVoices();
+    // 兼容部分手机浏览器异步延迟加载语音列表
+    setTimeout(loadVoices, 600);
+    setTimeout(loadVoices, 1800);
 
-    langSelect.addEventListener('change', renderVoiceOptions);
+    adManager.init(langSelect.value);
+    langSelect.addEventListener('change', () => {
+      renderVoiceOptions();
+      adManager.renderAllSlots(langSelect.value);
+    });
+
     rateInput.addEventListener('input', () => rateVal.textContent = rateInput.value);
     pitchInput.addEventListener('input', () => pitchVal.textContent = pitchInput.value);
 
-    // 提取网页正文（通过公共 CORS 代理获取 HTML 并提取纯文本）
-    fetchBtn.addEventListener('click', async () => {
-      const url = urlInput.value.trim();
-      if (!url) {
-        statusEl.textContent = '请先输入有效的网址。';
-        return;
-      }
-      statusEl.textContent = '正在尝试抓取网页内容...';
-      fetchBtn.disabled = true;
-
+    // 唤醒 iOS / 移动端音频上下文
+    function unlockMobileAudio() {
       try {
-        // 使用公共代理绕过纯前端跨域限制；正式产品建议部署自己的后端代理
-        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-        const res = await fetch(proxyUrl);
-        if (!res.ok) throw new Error('网络请求失败');
-        const html = await res.text();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+        if (sharedAudioCtx.state === 'suspended') {
+          sharedAudioCtx.resume().catch(() => {});
+        }
+      } catch (e) {}
+    }
 
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        // 移除脚本、样式和导航噪音标签
-        doc.querySelectorAll('script, style, nav, footer, header, noscript, iframe').forEach(el => el.remove());
-        // 优先提取 article 或 main，否则提取 body
-        const mainEl = doc.querySelector('article, main') || doc.body;
-        const cleanText = (mainEl.innerText || mainEl.textContent || '')
-          .replace(/\n\s*\n/g, '\n')
-          .trim();
+    /* ================= 3. 三线路自适应抓取网页内容 ================= */
+    function cleanMarkdownForSpeech(md) {
+      return md
+        .replace(/^Title:.*\n/im, '')
+        .replace(/^URL Source:.*\n/im, '')
+        .replace(/^Markdown Content:\n/im, '')
+        .replace(/!\[.*?\]\(.*?\)/g, '')          // 移除图片语法
+        .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1') // 保留链接文字，去掉URL
+        .replace(/[#*`>~_-]{2,}/g, ' ')           // 去掉多余 Markdown 符号
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
 
-        if (!cleanText) throw new Error('未能提取到有效文本');
-        textInput.value = cleanText;
-        statusEl.textContent = `网页内容提取成功！共 ${cleanText.length} 字。`;
-      } catch (err) {
-        statusEl.textContent = `提取失败（${err.message}）。请直接复制网页文字粘贴到文本框中。`;
+    async function fetchWithTimeout(url, timeoutMs = 12000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.text();
       } finally {
-        fetchBtn.disabled = false;
+        clearTimeout(timer);
       }
+    }
+
+    function extractTextFromHtml(html) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('script, style, nav, footer, header, noscript, iframe').forEach(el => el.remove());
+      const mainEl = doc.querySelector('article, main') || doc.body;
+      return (mainEl?.innerText || mainEl?.textContent || '').replace(/\n\s*\n/g, '\n').trim();
+    }
+
+    fetchBtn.addEventListener('click', async () => {
+      let url = urlInput.value.trim();
+      if (!url) { statusEl.textContent = '请先输入有效的网址。'; return; }
+      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+
+      fetchBtn.disabled = true;
+      statusEl.textContent = '正在通过多线路尝试提取网页正文...';
+
+      const strategies = [
+        {
+          name: 'Jina Reader',
+          run: async () => {
+            const md = await fetchWithTimeout(`https://r.jina.ai/${url}`);
+            return cleanMarkdownForSpeech(md);
+          }
+        },
+        {
+          name: 'AllOrigins',
+          run: async () => {
+            const html = await fetchWithTimeout(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
+            return extractTextFromHtml(html);
+          }
+        },
+        {
+          name: 'CodeTabs',
+          run: async () => {
+            const html = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`);
+            return extractTextFromHtml(html);
+          }
+        }
+      ];
+
+      let successText = '';
+      const errors = [];
+
+      for (const s of strategies) {
+        try {
+          statusEl.textContent = `正在尝试线路 [${s.name}] 提取网页...`;
+          const text = await s.run();
+          if (text && text.length > 20) {
+            successText = text;
+            break;
+          }
+        } catch (err) {
+          errors.push(`${s.name}: ${err.message}`);
+        }
+      }
+
+      if (successText) {
+        textInput.value = successText;
+        statusEl.textContent = `✅ 网页内容提取成功！共 ${successText.length} 字。`;
+      } else {
+        const extraTip = isLocalFile
+          ? '（检测到你正以手机本地文件方式打开，手机浏览器会禁止发起网络请求；请把 HTML 上传到服务器通过 https:// 访问，或直接复制文字粘贴）'
+          : '（可能目标网站禁止外部代理访问，或手机当前网络无法连接代理，建议直接复制网页文字粘贴）';
+        statusEl.textContent = `❌ 所有抓取线路均失败。${extraTip} 错误详情：${errors.join(' | ')}`;
+      }
+      fetchBtn.disabled = false;
     });
 
-    // 长文本按标点分段，避免部分浏览器单次朗读过长中断
+    /* ================= 4. 稳健分段朗读引擎 ================= */
     function splitText(text) {
       const matches = text.match(/[^。！？.!?\n]+[。！？.!?\n]*/g);
       return matches ? matches.map(s => s.trim()).filter(Boolean) : [text];
@@ -220,21 +515,66 @@
     function resetState() {
       isPlaying = false;
       isPaused = false;
+      isPlayingPreRoll = false;
       currentIndex = 0;
       chunks = [];
+      window._activeUtterance = null;
+      if (currentAudioAd) {
+        currentAudioAd.pause();
+        currentAudioAd = null;
+      }
       updateButtons();
     }
 
+    function playPreRollThenStart(preRollAd) {
+      isPlayingPreRoll = true;
+      statusEl.textContent = '🎙️ 正在播报赞助商信息...';
+
+      const finishPreRoll = () => {
+        if (!isPlaying) return;
+        isPlayingPreRoll = false;
+        currentAudioAd = null;
+        speakNext();
+      };
+
+      if (preRollAd.type === 'audio_file' && preRollAd.audioUrl) {
+        currentAudioAd = new Audio(preRollAd.audioUrl);
+        currentAudioAd.onended = finishPreRoll;
+        currentAudioAd.onerror = finishPreRoll;
+        currentAudioAd.play().catch(finishPreRoll);
+      } else if (preRollAd.type === 'tts_sponsor' && preRollAd.text) {
+        const utt = new SpeechSynthesisUtterance(preRollAd.text);
+        window._activeUtterance = utt;
+        const selectedVoice = voices.find(v => v.voiceURI === voiceSelect.value);
+        if (selectedVoice) {
+          utt.voice = selectedVoice;
+          utt.lang = selectedVoice.lang;
+        } else if (langSelect.value !== 'all') {
+          utt.lang = langSelect.value;
+        }
+        utt.onend = finishPreRoll;
+        utt.onerror = finishPreRoll;
+        synth.speak(utt);
+      } else {
+        finishPreRoll();
+      }
+    }
+
     function speakNext() {
-      if (!isPlaying || currentIndex >= chunks.length) {
-        statusEl.textContent = '朗读已完成。';
-        resetState();
+      if (!isPlaying || isPaused || currentIndex >= chunks.length) {
+        if (isPlaying && currentIndex >= chunks.length) {
+          statusEl.textContent = '朗读已完成。';
+          resetState();
+        }
         return;
       }
 
-      const utterance = new SpeechSynthesisUtterance(chunks[currentIndex]);
-      const selectedVoice = voices.find(v => v.voiceURI === voiceSelect.value);
+      const textChunk = chunks[currentIndex];
+      const utterance = new SpeechSynthesisUtterance(textChunk);
+      // 挂载到全局，防止手机浏览器在中途垃圾回收该对象导致无声
+      window._activeUtterance = utterance;
 
+      const selectedVoice = voices.find(v => v.voiceURI === voiceSelect.value);
       if (selectedVoice) {
         utterance.voice = selectedVoice;
         utterance.lang = selectedVoice.lang;
@@ -245,48 +585,99 @@
       utterance.rate = parseFloat(rateInput.value);
       utterance.pitch = parseFloat(pitchInput.value);
 
+      const startTime = Date.now();
+      let started = false;
+
+      utterance.onstart = () => {
+        started = true;
+      };
+
       utterance.onend = () => {
-        if (isPlaying && !isPaused) {
-          currentIndex++;
-          speakNext();
+        if (!isPlaying || isPaused) return;
+        const elapsed = Date.now() - startTime;
+
+        // 关键：检测“瞬间秒跳且无声”的移动端假播放故障
+        if (textChunk.length > 8 && elapsed < 150 && !started) {
+          statusEl.innerHTML = '⚠️ <strong>朗读被系统静音跳过：</strong>手机底层语音引擎未正常出声。请检查：<br>1) iPhone 是否关闭了侧边静音键并调大媒体音量；<br>2) 是否在微信内打开（请改用 Safari / Chrome）；<br>3) 安卓机请在“设置 -> 无障碍 -> 文字转语音”中安装或启用语音数据。';
+          resetState();
+          return;
         }
+
+        currentIndex++;
+        speakNext();
       };
 
       utterance.onerror = (e) => {
         if (e.error !== 'interrupted' && e.error !== 'canceled') {
-          statusEl.textContent = `朗读出错: ${e.error}`;
+          statusEl.textContent = `朗读出错 (${e.error})，请检查手机语音设置或更换浏览器。`;
           resetState();
         }
       };
 
-      statusEl.textContent = `正在朗读 (${currentIndex + 1}/${chunks.length}): ${chunks[currentIndex].slice(0, 40)}...`;
+      statusEl.textContent = `正在朗读 (${currentIndex + 1}/${chunks.length}): ${textChunk.slice(0, 40)}...`;
       synth.speak(utterance);
     }
 
     playBtn.addEventListener('click', () => {
-      const text = textInput.value.trim();
-      if (!text) {
-        statusEl.textContent = '请先输入要朗读的文本。';
+      if (!synth) {
+        statusEl.textContent = '当前浏览器不支持语音朗读功能。';
         return;
       }
-      synth.cancel();
+      const text = textInput.value.trim();
+      if (!text) { statusEl.textContent = '请先输入要朗读的文本。'; return; }
+
+      unlockMobileAudio();
+
       chunks = splitText(text);
       currentIndex = 0;
       isPlaying = true;
       isPaused = false;
       updateButtons();
-      speakNext();
+
+      const startReading = () => {
+        if (!isPlaying) return;
+        const preRollAd = adManager.getPreRollAd(langSelect.value);
+        if (preRollAd) {
+          playPreRollThenStart(preRollAd);
+        } else {
+          speakNext();
+        }
+      };
+
+      // 修复核心：只有真正在播/排队时才调用 cancel()，并短暂延迟后再 speak，避免把新句子一起取消
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        setTimeout(startReading, 100);
+      } else {
+        // 初次点击必须同步在 click 事件里触发 speak()，才能满足 iOS Safari 安全限制
+        startReading();
+      }
     });
 
     pauseBtn.addEventListener('click', () => {
       if (!isPlaying) return;
       if (isPaused) {
-        synth.resume();
         isPaused = false;
-        statusEl.textContent = `继续朗读 (${currentIndex + 1}/${chunks.length})...`;
+        if (currentAudioAd) {
+          currentAudioAd.play();
+        } else if (isMobile) {
+          // 手机端浏览器 native pause/resume 普遍有 Bug，改用重播当前句更稳
+          speakNext();
+        } else {
+          synth.resume();
+        }
+        statusEl.textContent = isPlayingPreRoll
+          ? '继续播报赞助信息...'
+          : `继续朗读 (${currentIndex + 1}/${chunks.length})...`;
       } else {
-        synth.pause();
         isPaused = true;
+        if (currentAudioAd) {
+          currentAudioAd.pause();
+        } else if (isMobile) {
+          synth.cancel();
+        } else {
+          synth.pause();
+        }
         statusEl.textContent = '已暂停。';
       }
       updateButtons();
@@ -295,7 +686,7 @@
     stopBtn.addEventListener('click', () => {
       isPlaying = false;
       isPaused = false;
-      synth.cancel();
+      if (synth) synth.cancel();
       statusEl.textContent = '已停止朗读。';
       resetState();
     });
