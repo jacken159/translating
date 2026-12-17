@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>全平台多语言网页/文本朗读与翻译器</title>
+  <title>全平台多语言朗读与翻译器（上下行一一对应英式音标版）</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -17,12 +17,8 @@
     body { margin: 0; padding: 20px 16px 100px; background: var(--bg); color: var(--text); }
 
     .page-layout {
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
-      gap: 20px;
-      max-width: 1260px;
-      margin: 0 auto;
+      display: flex; justify-content: center; align-items: flex-start;
+      gap: 20px; max-width: 1260px; margin: 0 auto;
     }
     .side-ad-col { width: 180px; flex-shrink: 0; position: sticky; top: 20px; }
     @media (max-width: 1120px) { .side-ad-col { display: none; } }
@@ -32,7 +28,10 @@
       width: 100%; background: var(--card); padding: 22px; border-radius: 16px;
       box-shadow: 0 4px 20px rgba(0,0,0,0.08);
     }
-    h1 { margin-top: 0; font-size: 1.35rem; display: flex; align-items: center; gap: 8px; }
+    .top-title-row {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.32rem; display: flex; align-items: center; gap: 8px; }
     .diag-bar {
       background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
       padding: 10px 12px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 16px; line-height: 1.5;
@@ -46,52 +45,75 @@
       width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem;
     }
     .row > input[type="url"] { flex: 1; min-width: 200px; }
-    textarea { min-height: 140px; resize: vertical; line-height: 1.6; }
+    textarea { min-height: 130px; resize: vertical; line-height: 1.6; }
 
-    /* 只读译文框专属样式 */
     textarea.readonly-box {
-      background: #f1f5f9;
-      color: #334155;
-      border: 1px solid #cbd5e1;
-      cursor: default;
+      background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; cursor: default;
     }
     textarea.readonly-box:focus { outline: none; border-color: #94a3b8; }
 
-    /* 翻译控制面板 */
     .translate-panel {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 16px;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 16px;
     }
     .translate-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
     }
     .detected-badge {
-      display: inline-block;
-      background: #dbeafe;
-      color: #1d4ed8;
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 3px 10px;
-      border-radius: 999px;
+      display: inline-block; background: #dbeafe; color: #1d4ed8;
+      font-size: 0.78rem; font-weight: 600; padding: 3px 10px; border-radius: 999px;
     }
     .inline-check {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.85rem;
-      font-weight: 500;
-      cursor: pointer;
-      margin-bottom: 0;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 500;
+      cursor: pointer; margin-bottom: 0;
     }
     .inline-check input { width: auto; cursor: pointer; }
+
+    /* ================= 英国标准音标上下一一对应样式 ================= */
+    .ipa-section {
+      margin-top: 14px; padding-top: 12px; border-top: 1px dashed #cbd5e1; display: none;
+    }
+    .ipa-section.is-visible { display: block; }
+    .ipa-interlinear-box {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px 14px;
+      max-height: 280px;
+      overflow-y: auto;
+      user-select: text;
+      cursor: default;
+    }
+    .ipa-paragraph {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .ipa-paragraph:last-child { margin-bottom: 0; }
+    .ipa-pair {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .ipa-word {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: #0f172a;
+      line-height: 1.35;
+      padding: 0 2px 2px;
+      border-bottom: 1px dashed #cbd5e1;
+    }
+    .ipa-phonetic {
+      font-family: "Lucida Sans Unicode", "DejaVu Sans", "Noto Sans", Arial, sans-serif;
+      font-size: 0.84rem;
+      color: #1d4ed8;
+      line-height: 1.4;
+      padding-top: 3px;
+      min-height: 1.35em;
+    }
+    .ipa-phonetic.is-empty { color: #94a3b8; }
 
     button {
       padding: 10px 16px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600;
@@ -155,7 +177,10 @@
       <div class="ad-slot ad-slot-top" data-slot="top_banner" data-size="728×90 / 自适应顶部横幅"></div>
 
       <div class="container">
-        <h1>🔊 全平台多语言朗读 & 翻译器</h1>
+        <div class="top-title-row">
+          <h1>🔊 全平台多语言朗读 & 翻译器</h1>
+          <button id="resetPrefsBtn" class="secondary small-btn" title="清除已保存的默认偏好设置">↺ 重置记忆选项</button>
+        </div>
 
         <!-- 手机环境诊断提示栏 -->
         <div class="diag-bar" id="diagBar">正在检测当前设备语音与网络环境...</div>
@@ -173,23 +198,28 @@
         <!-- 2. 原文录入文本框 -->
         <div class="group">
           <label for="textInput">2. 原文录入框（可直接输入、粘贴或通过上方提取）</label>
-          <textarea id="textInput" placeholder="请在这里输入或粘贴任意语言的文字...">Hello! Welcome to this cross-platform web and text translator & reader. You can paste any article here and automatically translate it into Cantonese or other languages.</textarea>
+          <textarea id="textInput" placeholder="请在这里输入或粘贴任意语言的文字...">Hello! Welcome to this cross-platform translator. Today is a wonderful day in London.</textarea>
         </div>
 
-        <!-- 3. 新增：自动识别 + 翻译控制 + 不可修改文本框 -->
+        <!-- 3. 翻译与英国标准音标区 -->
         <div class="translate-panel">
           <div class="translate-header">
             <div class="row" style="gap: 8px;">
-              <strong style="font-size: 0.92rem;">🌐 识别与翻译结果</strong>
+              <strong style="font-size: 0.92rem;">🌐 识别、翻译与音标</strong>
               <span class="detected-badge" id="detectedBadge">🔍 识别语种：待检测</span>
             </div>
-            <label class="inline-check">
-              <input type="checkbox" id="autoTranslateCheck" checked />
-              输入后自动翻译
-            </label>
+            <div class="row" style="gap: 14px;">
+              <label class="inline-check">
+                <input type="checkbox" id="autoTranslateCheck" checked />
+                自动翻译
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="showUkIpaCheck" checked />
+                英语内容显示英国标准音标 (UK IPA)
+              </label>
+            </div>
           </div>
 
-          <!-- 手动选择源语言 / 目标语言 + 翻译按钮 -->
           <div class="row" style="margin-bottom: 10px;">
             <div style="flex: 1; min-width: 140px;">
               <select id="srcLangSelect" title="选择原文语言">
@@ -227,6 +257,18 @@
             placeholder="自动识别或手动翻译后的内容将显示在此处（只读不可修改）..."
           ></textarea>
           <div class="hint" id="translateStatusHint">等待翻译...</div>
+
+          <!-- 英国标准音标上下分行一一对应展示区（只读） -->
+          <div class="ipa-section" id="ukIpaSection">
+            <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
+              <label id="ukIpaTitle" style="font-size:0.84rem; color:#1e40af; margin-bottom:0;">
+                🇬🇧 英国标准音标对照 (上行单词 / 下行 RP IPA，只读)
+              </label>
+              <button id="copyIpaBtn" class="secondary small-btn">复制对照音标</button>
+            </div>
+            <div class="ipa-interlinear-box" id="ukIpaContainer" aria-readonly="true"></div>
+            <div class="hint" id="ukIpaHint">使用开源英式 RP 音标词典生成（自动对齐单词与音标）。</div>
+          </div>
         </div>
 
         <!-- 4. 朗读语言与发音人选择 -->
@@ -261,7 +303,6 @@
           </div>
         </div>
 
-        <!-- 朗读来源切换 -->
         <div class="group">
           <label class="inline-check">
             <input type="checkbox" id="readTranslatedCheck" checked />
@@ -269,7 +310,6 @@
           </label>
         </div>
 
-        <!-- 播放控制 -->
         <div class="row">
           <button id="playBtn">▶ 开始朗读</button>
           <button id="pauseBtn" class="secondary" disabled>⏸ 暂停</button>
@@ -279,7 +319,7 @@
         <!-- 【广告位 3】中部插槽 -->
         <div class="ad-slot ad-slot-mid" data-slot="mid_banner" data-size="文章中部 / 信息流原生广告"></div>
 
-        <div class="status" id="statusEl">准备就绪。</div>
+        <div class="status" id="statusEl">准备就绪（已启用自动记忆上次使用选项）。</div>
       </div>
     </main>
 
@@ -301,7 +341,7 @@
     /* ================= 1. 广告配置区 ================= */
     const AD_SYSTEM_SETTINGS = {
       remoteConfigUrl: '',
-      previewPlaceholders: true // 正式上线改为 false
+      previewPlaceholders: true
     };
 
     const DEFAULT_AD_CONFIG = {
@@ -401,30 +441,298 @@
       document.getElementById('stickyAdWrapper').classList.remove('is-visible');
     });
 
-    /* ================= 2. 语种识别 + 翻译模块 ================= */
+    /* ================= 2. DOM 引用与用户偏好记忆 ================= */
+    const PREFS_STORAGE_KEY = 'tts_reader_user_prefs_v1';
+
     const textInput = document.getElementById('textInput');
     const translatedOutput = document.getElementById('translatedOutput');
     const srcLangSelect = document.getElementById('srcLangSelect');
     const targetLangSelect = document.getElementById('targetLangSelect');
     const autoTranslateCheck = document.getElementById('autoTranslateCheck');
+    const showUkIpaCheck = document.getElementById('showUkIpaCheck');
     const translateBtn = document.getElementById('translateBtn');
     const copyTransBtn = document.getElementById('copyTransBtn');
     const detectedBadge = document.getElementById('detectedBadge');
     const translateStatusHint = document.getElementById('translateStatusHint');
     const readTranslatedCheck = document.getElementById('readTranslatedCheck');
 
+    const ukIpaSection = document.getElementById('ukIpaSection');
+    const ukIpaTitle = document.getElementById('ukIpaTitle');
+    const ukIpaContainer = document.getElementById('ukIpaContainer');
+    const ukIpaHint = document.getElementById('ukIpaHint');
+    const copyIpaBtn = document.getElementById('copyIpaBtn');
+
+    const langSelect = document.getElementById('langSelect');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const rateInput = document.getElementById('rateInput');
+    const pitchInput = document.getElementById('pitchInput');
+    const rateVal = document.getElementById('rateVal');
+    const pitchVal = document.getElementById('pitchVal');
+    const resetPrefsBtn = document.getElementById('resetPrefsBtn');
+
+    let savedVoiceURI = '';
+
+    function saveUserPrefs() {
+      try {
+        const prefs = {
+          srcLang: srcLangSelect.value,
+          targetLang: targetLangSelect.value,
+          autoTranslate: autoTranslateCheck.checked,
+          showUkIpa: showUkIpaCheck.checked,
+          readTranslated: readTranslatedCheck.checked,
+          speechLang: langSelect.value,
+          voiceURI: savedVoiceURI || voiceSelect.value || '',
+          rate: rateInput.value,
+          pitch: pitchInput.value
+        };
+        localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+      } catch (e) {}
+    }
+
+    function loadUserPrefs() {
+      try {
+        const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (p.srcLang) srcLangSelect.value = p.srcLang;
+        if (p.targetLang) targetLangSelect.value = p.targetLang;
+        if (typeof p.autoTranslate === 'boolean') autoTranslateCheck.checked = p.autoTranslate;
+        if (typeof p.showUkIpa === 'boolean') showUkIpaCheck.checked = p.showUkIpa;
+        if (typeof p.readTranslated === 'boolean') readTranslatedCheck.checked = p.readTranslated;
+        if (p.speechLang) langSelect.value = p.speechLang;
+        if (p.voiceURI) savedVoiceURI = p.voiceURI;
+        if (p.rate) { rateInput.value = p.rate; rateVal.textContent = p.rate; }
+        if (p.pitch) { pitchInput.value = p.pitch; pitchVal.textContent = p.pitch; }
+      } catch (e) {}
+    }
+
+    resetPrefsBtn.addEventListener('click', () => {
+      try { localStorage.removeItem(PREFS_STORAGE_KEY); } catch (e) {}
+      location.reload();
+    });
+
+    loadUserPrefs();
+
+    /* ================= 3. 英国标准音标引擎（上下分行一一对应） ================= */
+    const UK_IPA_DICT_URL = 'https://cdn.jsdelivr.net/gh/open-dict-data/ipa-dict@master/data/en_UK.txt';
+    let ukDictMap = null;
+    let ukDictPromise = null;
+    const apiUkWordCache = new Map();
+    let ipaRequestId = 0;
+    let latestIpaPlainCopyText = '';
+
+    async function ensureUkDictLoaded() {
+      if (ukDictMap) return ukDictMap;
+      if (ukDictPromise) return ukDictPromise;
+
+      ukDictPromise = (async () => {
+        const res = await fetch(UK_IPA_DICT_URL);
+        if (!res.ok) throw new Error(`词典加载失败 HTTP ${res.status}`);
+        const text = await res.text();
+        const map = new Map();
+        const lines = text.split('\n');
+        for (let i = 0; i < lines.length; i++) {
+          const tabIdx = lines[i].indexOf('\t');
+          if (tabIdx > 0) {
+            const word = lines[i].slice(0, tabIdx).trim().toLowerCase();
+            const rawIpa = lines[i].slice(tabIdx + 1).trim();
+            const primaryIpa = rawIpa.split(',')[0].trim();
+            if (word && primaryIpa) map.set(word, primaryIpa);
+          }
+        }
+        ukDictMap = map;
+        return map;
+      })();
+
+      try {
+        return await ukDictPromise;
+      } catch (err) {
+        ukDictPromise = null;
+        throw err;
+      }
+    }
+
+    async function fetchUkIpaFromApi(word) {
+      const lower = word.toLowerCase();
+      if (apiUkWordCache.has(lower)) return apiUkWordCache.get(lower);
+
+      try {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(lower)}`);
+        if (!res.ok) { apiUkWordCache.set(lower, ''); return ''; }
+        const data = await res.json();
+        const entry = Array.isArray(data) ? data[0] : null;
+        if (!entry) { apiUkWordCache.set(lower, ''); return ''; }
+
+        const phonetics = entry.phonetics || [];
+        const ukObj = phonetics.find(p => p.text && p.audio && /(_gb_|-uk)/i.test(p.audio))
+          || phonetics.find(p => p.text);
+        let ipa = ukObj?.text || entry.phonetic || '';
+        if (ipa && !ipa.startsWith('/')) ipa = `/${ipa}/`;
+        apiUkWordCache.set(lower, ipa);
+        return ipa;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function lookupUkWordLocal(dict, word) {
+      if (!dict) return '';
+      const lower = word.toLowerCase();
+      if (dict.has(lower)) return dict.get(lower);
+      if (lower.endsWith("'s") && dict.has(lower.slice(0, -2))) {
+        return dict.get(lower.slice(0, -2));
+      }
+      return '';
+    }
+
+    // 生成“上行单词 + 下行音标”的双行纯文本格式，方便用户复制到备忘录
+    function buildAlignedPlainText(paragraphs) {
+      const linesOut = [];
+      for (const pairs of paragraphs) {
+        // 每 6 个词分成一组双行，避免手机复制后在窄屏换行乱掉
+        for (let i = 0; i < pairs.length; i += 6) {
+          const slice = pairs.slice(i, i + 6);
+          let topLine = '';
+          let botLine = '';
+          for (const item of slice) {
+            const w = item.display;
+            const p = item.ipa || '—';
+            const colWidth = Math.max(w.length, p.length) + 2;
+            topLine += w.padEnd(colWidth, ' ');
+            botLine += p.padEnd(colWidth, ' ');
+          }
+          linesOut.push(topLine.trimEnd());
+          linesOut.push(botLine.trimEnd());
+          linesOut.push('');
+        }
+      }
+      return linesOut.join('\n').trim();
+    }
+
+    // 判断应展示哪一段英语的音标：优先原文英语；若原文非英语但目标语言为英语，则展示英语译文
+    function resolveEnglishTarget(rawText, detectedLang) {
+      const isSourceEnglish = (srcLangSelect.value === 'en') ||
+        (srcLangSelect.value === 'auto' && detectedLang && detectedLang.toLowerCase().startsWith('en'));
+
+      if (isSourceEnglish && rawText.trim()) {
+        return { text: rawText, label: '🇬🇧 英语原文 · 英国标准音标对照（上行单词 / 下行 RP IPA，只读）' };
+      }
+
+      const transVal = translatedOutput.value.trim();
+      if (targetLangSelect.value === 'en' && transVal && /[a-zA-Z]/.test(transVal)) {
+        return { text: transVal, label: '🇬🇧 英语译文 · 英国标准音标对照（上行单词 / 下行 RP IPA，只读）' };
+      }
+
+      return null;
+    }
+
+    async function updateUkIpaDisplay(rawText, detectedLang) {
+      const target = resolveEnglishTarget(rawText, detectedLang);
+      if (!showUkIpaCheck.checked || !target) {
+        ukIpaSection.classList.remove('is-visible');
+        return;
+      }
+
+      ukIpaSection.classList.add('is-visible');
+      ukIpaTitle.textContent = target.label;
+      const currentReq = ++ipaRequestId;
+
+      if (!ukDictMap) {
+        ukIpaContainer.textContent = '⏳ 首次启用，正在加载英国标准音标词典（约 1-2 秒，之后秒出）...';
+        ukIpaHint.textContent = '正在从 CDN 缓存加载 en_UK 音标库...';
+      }
+
+      let dict = null;
+      try {
+        dict = await ensureUkDictLoaded();
+      } catch (err) {
+        ukIpaHint.textContent = '本地英式词库加载受限，正尝试逐词在线查询 API...';
+      }
+
+      if (currentReq !== ipaRequestId) return;
+
+      const rawParagraphs = target.text.split(/\n+/).filter(p => p.trim().length > 0);
+      const missingWords = new Set();
+
+      // 将每段按空格拆词，保留附带标点供展示，同时提取纯字母部分查词典
+      const parsedParagraphs = rawParagraphs.map(para => {
+        const items = para.trim().split(/\s+/);
+        return items.map(token => {
+          const match = token.match(/^([^A-Za-z]*)([A-Za-z]+(?:'[A-Za-z]+)?)([^A-Za-z]*)$/);
+          const pureWord = match ? match[2] : '';
+          if (pureWord && !lookupUkWordLocal(dict, pureWord)) {
+            missingWords.add(pureWord.toLowerCase());
+          }
+          return { display: token, pureWord };
+        });
+      });
+
+      if (missingWords.size > 0) {
+        const toQuery = Array.from(missingWords).slice(0, 25);
+        await Promise.all(toQuery.map(w => fetchUkIpaFromApi(w)));
+      }
+
+      if (currentReq !== ipaRequestId) return;
+
+      ukIpaContainer.innerHTML = '';
+      let matchedCount = 0;
+      let totalWords = 0;
+      const copyData = [];
+
+      for (const paraItems of parsedParagraphs) {
+        const paraDiv = document.createElement('div');
+        paraDiv.className = 'ipa-paragraph';
+        const copyPara = [];
+
+        for (const item of paraItems) {
+          let ipa = '';
+          if (item.pureWord) {
+            totalWords++;
+            ipa = lookupUkWordLocal(dict, item.pureWord) || apiUkWordCache.get(item.pureWord.toLowerCase()) || '';
+            if (ipa) matchedCount++;
+          }
+
+          const pairSpan = document.createElement('span');
+          pairSpan.className = 'ipa-pair';
+
+          const wordSpan = document.createElement('span');
+          wordSpan.className = 'ipa-word';
+          wordSpan.textContent = item.display;
+
+          const ipaSpan = document.createElement('span');
+          ipaSpan.className = ipa ? 'ipa-phonetic' : 'ipa-phonetic is-empty';
+          ipaSpan.textContent = ipa || '—';
+
+          pairSpan.appendChild(wordSpan);
+          pairSpan.appendChild(ipaSpan);
+          paraDiv.appendChild(pairSpan);
+
+          copyPara.push({ display: item.display, ipa });
+        }
+
+        ukIpaContainer.appendChild(paraDiv);
+        copyData.push(copyPara);
+      }
+
+      latestIpaPlainCopyText = buildAlignedPlainText(copyData);
+      ukIpaHint.textContent = `✅ 已为 ${matchedCount}/${totalWords} 个英文单词匹配英国标准音标（上下一一对应）。`;
+    }
+
+    copyIpaBtn.addEventListener('click', async () => {
+      if (!latestIpaPlainCopyText) return;
+      try {
+        await navigator.clipboard.writeText(latestIpaPlainCopyText);
+        copyIpaBtn.textContent = '✅ 已复制';
+        setTimeout(() => copyIpaBtn.textContent = '复制对照音标', 1500);
+      } catch (e) {
+        alert('复制失败，请手动选中音标区复制');
+      }
+    });
+
+    /* ================= 4. 语种识别 + 翻译模块 ================= */
     const LANG_NAMES = {
-      'yue': '粤语',
-      'zh-HK': '繁体中文(香港)',
-      'zh-TW': '繁体中文(台湾)',
-      'zh-CN': '简体中文',
-      'zh': '中文',
-      'en': '英语',
-      'ja': '日语',
-      'ko': '韩语',
-      'fr': '法语',
-      'de': '德语',
-      'es': '西班牙语'
+      'yue': '粤语', 'zh-HK': '繁体中文(香港)', 'zh-TW': '繁体中文(台湾)',
+      'zh-CN': '简体中文', 'zh': '中文', 'en': '英语', 'ja': '日语', 'ko': '韩语'
     };
 
     function formatLangName(code) {
@@ -432,7 +740,6 @@
       return LANG_NAMES[code] || LANG_NAMES[code.split('-')[0]] || code;
     }
 
-    // 本地快速语种预识别（无网络/输入时即时响应）
     function detectLocalLang(text) {
       const s = text.trim();
       if (!s) return null;
@@ -444,7 +751,6 @@
       return 'auto';
     }
 
-    // 将长文本安全拆分成不超过 maxLen 字符的片段，避免超出 GET URL 长度限制
     function chunkForTranslate(text, maxLen = 800) {
       const paragraphs = text.split(/\n+/);
       const result = [];
@@ -459,55 +765,42 @@
               if ((sBuf + sent).length > maxLen) {
                 if (sBuf) result.push(sBuf.trim());
                 sBuf = sent;
-              } else {
-                sBuf += sent;
-              }
+              } else { sBuf += sent; }
             }
             if (sBuf) result.push(sBuf.trim());
             buf = '';
-          } else {
-            buf = p;
-          }
-        } else {
-          buf = buf ? `${buf}\n${p}` : p;
-        }
+          } else { buf = p; }
+        } else { buf = buf ? `${buf}\n${p}` : p; }
       }
       if (buf) result.push(buf.trim());
       return result;
     }
 
-    // 线路 1：Google 免费翻译接口（支持 sl=auto 自动识别 + yue 粤语）
     async function translateViaGoogle(text, sl, tl) {
       const chunks = chunkForTranslate(text, 900);
       const out = [];
       let detected = sl;
-
       for (const chunk of chunks) {
         const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(chunk)}`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (data[2]) detected = data[2];
-        const translatedPart = (data[0] || []).map(item => item[0] || '').join('');
-        out.push(translatedPart);
+        out.push((data[0] || []).map(item => item[0] || '').join(''));
       }
       return { translatedText: out.join('\n'), detectedLang: detected };
     }
 
-    // 线路 2：MyMemory 备用接口（防止部分网络环境连不上 Google）
     async function translateViaMyMemory(text, sl, tl) {
       let resolvedSrc = sl === 'auto' ? (detectLocalLang(text) || 'en') : sl;
       if (resolvedSrc === 'yue') resolvedSrc = 'zh-HK';
       let resolvedTarget = tl === 'yue' ? 'zh-HK' : tl;
-      if (resolvedSrc === resolvedTarget) {
-        return { translatedText: text, detectedLang: resolvedSrc };
-      }
+      if (resolvedSrc === resolvedTarget) return { translatedText: text, detectedLang: resolvedSrc };
 
       const chunks = chunkForTranslate(text, 380);
       const out = [];
       for (const chunk of chunks) {
-        const pair = `${resolvedSrc}|${resolvedTarget}`;
-        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=${encodeURIComponent(pair)}`;
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=${encodeURIComponent(`${resolvedSrc}|${resolvedTarget}`)}`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -526,6 +819,7 @@
         translatedOutput.value = '';
         detectedBadge.textContent = '🔍 识别语种：待输入';
         translateStatusHint.textContent = '请输入文本后进行识别与翻译。';
+        ukIpaSection.classList.remove('is-visible');
         return;
       }
 
@@ -533,11 +827,12 @@
       const sl = srcLangSelect.value;
       const tl = targetLangSelect.value;
 
-      // 先给出本地快速识别提示
       const localGuess = sl === 'auto' ? detectLocalLang(rawText) : sl;
       detectedBadge.textContent = `🔍 识别语种：${formatLangName(localGuess)} (${localGuess || 'auto'})`;
       translateStatusHint.textContent = '⏳ 正在识别并翻译中...';
       translateBtn.disabled = true;
+
+      updateUkIpaDisplay(rawText, localGuess);
 
       try {
         let result;
@@ -548,16 +843,18 @@
           result = await translateViaMyMemory(rawText, sl, tl);
         }
 
-        // 防止旧请求覆盖新请求结果
         if (reqId !== translateReqId) return;
 
         translatedOutput.value = result.translatedText;
         const finalLang = sl === 'auto' ? result.detectedLang : sl;
         detectedBadge.textContent = `🔍 识别语种：${formatLangName(finalLang)} (${finalLang})`;
         translateStatusHint.textContent = `✅ 已翻译为【${formatLangName(tl)}】（只读保护已开启）。`;
+
+        // 翻译完成后刷新音标（支持“原文是英语”或“译文刚翻成英语”）
+        updateUkIpaDisplay(rawText, finalLang);
       } catch (err) {
         if (reqId !== translateReqId) return;
-        translateStatusHint.textContent = `❌ 翻译失败（${err.message}）。如果你以本地 file:// 打开或网络受限，建议部署到 https:// 环境。`;
+        translateStatusHint.textContent = `❌ 翻译失败（${err.message}）。建议部署到 https:// 环境访问。`;
       } finally {
         if (reqId === translateReqId) translateBtn.disabled = false;
       }
@@ -568,10 +865,12 @@
       if (!raw) {
         detectedBadge.textContent = '🔍 识别语种：待输入';
         translatedOutput.value = '';
+        ukIpaSection.classList.remove('is-visible');
         return;
       }
       const localGuess = srcLangSelect.value === 'auto' ? detectLocalLang(raw) : srcLangSelect.value;
       detectedBadge.textContent = `🔍 预识别：${formatLangName(localGuess)}`;
+      updateUkIpaDisplay(raw, localGuess);
 
       if (autoTranslateCheck.checked) {
         clearTimeout(autoTransTimer);
@@ -582,11 +881,22 @@
 
     textInput.addEventListener('input', handleSourceTextChange);
     srcLangSelect.addEventListener('change', () => {
+      saveUserPrefs();
+      const guess = srcLangSelect.value === 'auto' ? detectLocalLang(textInput.value) : srcLangSelect.value;
+      updateUkIpaDisplay(textInput.value, guess);
       if (autoTranslateCheck.checked) runTranslation();
     });
     targetLangSelect.addEventListener('change', () => {
+      saveUserPrefs();
       if (autoTranslateCheck.checked) runTranslation();
     });
+    autoTranslateCheck.addEventListener('change', saveUserPrefs);
+    showUkIpaCheck.addEventListener('change', () => {
+      saveUserPrefs();
+      const guess = srcLangSelect.value === 'auto' ? detectLocalLang(textInput.value) : srcLangSelect.value;
+      updateUkIpaDisplay(textInput.value, guess);
+    });
+    readTranslatedCheck.addEventListener('change', saveUserPrefs);
     translateBtn.addEventListener('click', runTranslation);
 
     copyTransBtn.addEventListener('click', async () => {
@@ -602,7 +912,7 @@
       }
     });
 
-    /* ================= 3. 设备诊断与网页抓取逻辑 ================= */
+    /* ================= 5. 设备诊断、网页抓取与语音引擎 ================= */
     const synth = window.speechSynthesis;
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
@@ -611,12 +921,6 @@
     const diagBar = document.getElementById('diagBar');
     const urlInput = document.getElementById('urlInput');
     const fetchBtn = document.getElementById('fetchBtn');
-    const langSelect = document.getElementById('langSelect');
-    const voiceSelect = document.getElementById('voiceSelect');
-    const rateInput = document.getElementById('rateInput');
-    const pitchInput = document.getElementById('pitchInput');
-    const rateVal = document.getElementById('rateVal');
-    const pitchVal = document.getElementById('pitchVal');
     const playBtn = document.getElementById('playBtn');
     const pauseBtn = document.getElementById('pauseBtn');
     const stopBtn = document.getElementById('stopBtn');
@@ -635,7 +939,7 @@
       const issues = [];
       if (!('speechSynthesis' in window)) issues.push('当前浏览器不支持网页语音 API');
       if (isWeChat) issues.push('检测到微信内置浏览器，请点右上角选“在浏览器打开”');
-      if (isLocalFile && isMobile) issues.push('当前为手机本地 file:// 打开，抓取网页/翻译请求可能被拦截，建议部署为 https:// 网址');
+      if (isLocalFile && isMobile) issues.push('当前为手机本地 file:// 打开，抓包和翻译可能被拦截，建议部署为 https:// 网址');
       if (voices.length === 0) issues.push('暂未检测到系统可用语音包');
 
       if (issues.length > 0) {
@@ -643,7 +947,7 @@
         diagBar.innerHTML = '⚠️ <strong>设备诊断提醒：</strong><br>• ' + issues.join('<br>• ');
       } else {
         diagBar.className = 'diag-bar';
-        diagBar.textContent = `✅ 设备环境正常：检测到 ${voices.length} 个系统语音包（${isMobile ? '移动端' : '桌面端'}）。`;
+        diagBar.textContent = `✅ 设备环境正常：检测到 ${voices.length} 个系统语音包（已自动加载上次使用偏好）。`;
       }
     }
 
@@ -676,6 +980,10 @@
         opt.textContent = `${voice.name} (${voice.lang})${voice.localService ? ' [本地]' : ''}`;
         voiceSelect.appendChild(opt);
       });
+
+      if (savedVoiceURI && filtered.some(v => v.voiceURI === savedVoiceURI)) {
+        voiceSelect.value = savedVoiceURI;
+      }
     }
 
     if (synth && synth.onvoiceschanged !== undefined) {
@@ -686,15 +994,28 @@
     setTimeout(loadVoices, 1800);
 
     adManager.init(langSelect.value);
+
     langSelect.addEventListener('change', () => {
       renderVoiceOptions();
+      savedVoiceURI = voiceSelect.value;
+      saveUserPrefs();
       adManager.renderAllSlots(langSelect.value);
     });
 
-    rateInput.addEventListener('input', () => rateVal.textContent = rateInput.value);
-    pitchInput.addEventListener('input', () => pitchVal.textContent = pitchInput.value);
+    voiceSelect.addEventListener('change', () => {
+      savedVoiceURI = voiceSelect.value;
+      saveUserPrefs();
+    });
 
-    // 首次加载触发一次初始示例文本的自动识别与翻译
+    rateInput.addEventListener('input', () => {
+      rateVal.textContent = rateInput.value;
+      saveUserPrefs();
+    });
+    pitchInput.addEventListener('input', () => {
+      pitchVal.textContent = pitchInput.value;
+      saveUserPrefs();
+    });
+
     if (textInput.value.trim()) {
       handleSourceTextChange();
     }
@@ -708,7 +1029,6 @@
       } catch (e) {}
     }
 
-    // 三线路网页抓取
     function cleanMarkdownForSpeech(md) {
       return md
         .replace(/^Title:.*\n/im, '')
@@ -728,9 +1048,7 @@
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return await res.text();
-      } finally {
-        clearTimeout(timer);
-      }
+      } finally { clearTimeout(timer); }
     }
 
     function extractTextFromHtml(html) {
@@ -761,22 +1079,19 @@
           statusEl.textContent = `正在尝试线路 [${s.name}] 提取网页...`;
           const text = await s.run();
           if (text && text.length > 20) { successText = text; break; }
-        } catch (err) {
-          errors.push(`${s.name}: ${err.message}`);
-        }
+        } catch (err) { errors.push(`${s.name}: ${err.message}`); }
       }
 
       if (successText) {
         textInput.value = successText;
         statusEl.textContent = `✅ 网页内容提取成功！共 ${successText.length} 字。`;
-        handleSourceTextChange(); // 提取完成后自动触发语种识别与翻译
+        handleSourceTextChange();
       } else {
         statusEl.textContent = `❌ 抓取失败（${errors.join(' | ')}）。请直接复制网页文字粘贴。`;
       }
       fetchBtn.disabled = false;
     });
 
-    /* ================= 4. 朗读引擎 ================= */
     function splitText(text) {
       const matches = text.match(/[^。！？.!?\n]+[。！？.!?\n]*/g);
       return matches ? matches.map(s => s.trim()).filter(Boolean) : [text];
@@ -892,7 +1207,6 @@
     playBtn.addEventListener('click', () => {
       if (!synth) { statusEl.textContent = '当前浏览器不支持语音朗读功能。'; return; }
 
-      // 决定朗读译文还是原文
       const useTranslated = readTranslatedCheck.checked && translatedOutput.value.trim().length > 0;
       const text = useTranslated ? translatedOutput.value.trim() : textInput.value.trim();
 
