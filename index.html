@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>全平台多语言朗读与翻译器（手机端译文自动折叠版）</title>
+  <title>全平台多语言朗读与翻译器（三行译文修复版）</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -124,7 +124,7 @@
       margin: 2px 0; padding: 2px 0; border-top: 1px dashed #e2e8f0; border-bottom: 1px dashed #e2e8f0; width: 100%;
     }
     .tri-trans {
-      font-size: 0.86rem; color: #0f766e; font-weight: 500; line-height: 1.35; min-height: 1.25em; width: 100%;
+      font-size: 0.86rem; color: #0f766e; font-weight: 600; line-height: 1.35; min-height: 1.25em; width: 100%;
     }
     .tri-trans:hover { text-decoration: underline; }
 
@@ -650,7 +650,6 @@
     const triHint = document.getElementById('triHint');
     const copyTriBtn = document.getElementById('copyTriBtn');
 
-    // 手机端自动隐藏全文译文，电脑端默认展开
     const isPhoneDevice = window.innerWidth <= 768 || /Android.*Mobile|iPhone|iPod/i.test(navigator.userAgent);
     let isFullTransHidden = isPhoneDevice;
 
@@ -665,7 +664,6 @@
     });
     updateFullTransVisibility();
 
-    // 全篇朗读 & 双语音选择器 DOM
     const pillReadSource = document.getElementById('pillReadSource');
     const pillReadTranslated = document.getElementById('pillReadTranslated');
     const srcVoiceCard = document.getElementById('srcVoiceCard');
@@ -695,7 +693,6 @@
       pillReadTranslated.classList.toggle('is-active', !isSrc);
       srcVoiceCard.classList.toggle('is-current-mode', isSrc);
       tgtVoiceCard.classList.toggle('is-current-mode', !isSrc);
-
       const radioEl = document.querySelector(`input[name="readMode"][value="${readMode}"]`);
       if (radioEl) radioEl.checked = true;
     }
@@ -754,7 +751,7 @@
       });
     });
 
-    /* ================= 4. 英国标准音标 + 三行对照（支持点击发音） ================= */
+    /* ================= 4. 英国标准音标 + 三行逐词精准翻译引擎 ================= */
     const UK_IPA_DICT_URL = 'https://cdn.jsdelivr.net/gh/open-dict-data/ipa-dict@master/data/en_UK.txt';
     let ukDictMap = null;
     let ukDictPromise = null;
@@ -865,41 +862,128 @@
       });
     }
 
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    // 修复版逐词翻译：防合并分隔符 + 自动降级 MyMemory 备用线路 + 粤语小词兜底
     async function translateWordList(uniqueWords, sl, tl) {
-      const needFetch = uniqueWords.filter(w => !wordTransCache.has(`${sl}|${tl}|${w.toLowerCase()}`));
-      if (needFetch.length === 0) return;
+      const resolvedSl = (!sl || sl === 'auto') ? 'en' : sl;
+      const cacheKey = w => `${resolvedSl}|${tl}|${w.toLowerCase()}`;
+      const needFetch = uniqueWords.filter(w => !wordTransCache.has(cacheKey(w)));
+      if (needFetch.length === 0) return { usedFallback: false, failedCount: 0 };
 
-      async function translateBatchRecursive(batch) {
-        if (batch.length === 0) return;
-        const query = batch.join('\n');
+      let googleBlocked = false;
+      let usedFallback = false;
+      let failedCount = 0;
+
+      // 单个词精准翻译（先 Google，失败转 MyMemory）
+      async function translateSingleWord(word) {
+        if (!googleBlocked) {
+          try {
+            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(resolvedSl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(word)}`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            let trans = (data[0] || []).map(item => item[0] || '').join('').trim();
+
+            // 若英文译成粤语(yue)时返回原封不动的纯英文，尝试用 zh-HK 再翻一次防止孤立小词漏译
+            if (tl === 'yue' && /^[A-Za-z]+$/.test(trans) && trans.toLowerCase() === word.toLowerCase()) {
+              const resHK = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(resolvedSl)}&tl=zh-HK&dt=t&q=${encodeURIComponent(word)}`);
+              if (resHK.ok) {
+                const dataHK = await resHK.json();
+                const transHK = (dataHK[0] || []).map(item => item[0] || '').join('').trim();
+                if (transHK && transHK.toLowerCase() !== word.toLowerCase()) trans = transHK;
+              }
+            }
+            if (trans) {
+              wordTransCache.set(cacheKey(word), trans);
+              return;
+            }
+          } catch (e) {
+            googleBlocked = true;
+          }
+        }
+
+        // MyMemory 备用线路逐词翻译
+        usedFallback = true;
         try {
-          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(query)}`;
-          const res = await fetch(url);
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          const data = await res.json();
-          const joined = (data[0] || []).map(item => item[0] || '').join('');
-          const lines = joined.split('\n').map(s => s.trim());
-
-          if (lines.length === batch.length) {
-            batch.forEach((w, idx) => {
-              wordTransCache.set(`${sl}|${tl}|${w.toLowerCase()}`, lines[idx] || w);
-            });
+          let mmSl = resolvedSl === 'yue' ? 'zh-HK' : resolvedSl;
+          let mmTl = tl === 'yue' ? 'zh-HK' : tl;
+          if (mmSl === mmTl) {
+            wordTransCache.set(cacheKey(word), word);
             return;
           }
-          if (batch.length > 1) {
-            const mid = Math.ceil(batch.length / 2);
-            await translateBatchRecursive(batch.slice(0, mid));
-            await translateBatchRecursive(batch.slice(mid));
-          } else {
-            wordTransCache.set(`${sl}|${tl}|${batch[0].toLowerCase()}`, lines[0] || batch[0]);
+          const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=${encodeURIComponent(`${mmSl}|${mmTl}`)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.responseStatus === 200 && data.responseData?.translatedText) {
+            wordTransCache.set(cacheKey(word), data.responseData.translatedText.trim());
+            return;
           }
-        } catch (e) {}
+          failedCount++;
+        } catch (err2) {
+          failedCount++;
+        }
       }
 
-      const capped = needFetch.slice(0, 120);
-      for (let i = 0; i < capped.length; i += 25) {
-        await translateBatchRecursive(capped.slice(i, i + 25));
+      // 批量翻译：用 "\n\n===\n\n" 强制隔离每个单词，防止 Google 把词合并
+      async function translateBatch(batch) {
+        if (batch.length === 0) return;
+        if (googleBlocked || batch.length === 1) {
+          for (const w of batch) {
+            await translateSingleWord(w);
+            await sleep(60);
+          }
+          return;
+        }
+
+        try {
+          const query = batch.join('\n\n===\n\n');
+          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(resolvedSl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(query)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const joined = (data[0] || []).map(item => item[0] || '').join('');
+          const parts = joined.split(/\s*={2,}\s*/).map(s => s.trim()).filter((_, idx, arr) => {
+            // 仅过滤首尾可能出现的多余空段，保留中间对应位置
+            return !(idx === 0 && !arr[0]) && !(idx === arr.length - 1 && !arr[arr.length - 1]);
+          });
+
+          if (parts.length === batch.length) {
+            for (let idx = 0; idx < batch.length; idx++) {
+              const w = batch[idx];
+              let t = parts[idx];
+              // 对返回原英文的小词（如 to/is/a）补一次单独精准翻译
+              if (/^(zh|yue|ja|ko)/i.test(tl) && /^[A-Za-z]+$/.test(t) && t.toLowerCase() === w.toLowerCase()) {
+                await translateSingleWord(w);
+              } else if (t) {
+                wordTransCache.set(cacheKey(w), t);
+              }
+            }
+            return;
+          }
+
+          // 若仍未对齐，二分温和拆小并加上短暂延迟避免 429
+          const mid = Math.ceil(batch.length / 2);
+          await translateBatch(batch.slice(0, mid));
+          await sleep(100);
+          await translateBatch(batch.slice(mid));
+        } catch (e) {
+          googleBlocked = true;
+          for (const w of batch) {
+            await translateSingleWord(w);
+            await sleep(80);
+          }
+        }
       }
+
+      const capped = needFetch.slice(0, 100);
+      for (let i = 0; i < capped.length; i += 12) {
+        await translateBatch(capped.slice(i, i + 12));
+        if (i + 12 < capped.length) await sleep(80);
+      }
+
+      return { usedFallback, failedCount };
     }
 
     function buildTriAlignedPlainText(paragraphsData) {
@@ -930,10 +1014,11 @@
         return [];
       }
 
+      const resolvedSrcLang = (!srcLang || srcLang === 'auto') ? (detectLocalLang(rawText) || 'en') : srcLang;
       const reqId = ++triRequestId;
       triContainer.textContent = '⏳ 正在生成【1.音标 / 2.原文 / 3.译文】一一对应排版...';
 
-      const parsedParas = tokenizeTextIntoWords(rawText, srcLang);
+      const parsedParas = tokenizeTextIntoWords(rawText, resolvedSrcLang);
       const uniquePureWords = [];
       const seenWords = new Set();
 
@@ -948,7 +1033,11 @@
 
       const shouldLoadIpa = showUkIpaCheck.checked;
       let dict = null;
-      const tasks = [translateWordList(uniquePureWords, srcLang, targetLang)];
+      let transMeta = { usedFallback: false, failedCount: 0 };
+
+      const tasks = [
+        translateWordList(uniquePureWords, resolvedSrcLang, targetLang).then(meta => { transMeta = meta; })
+      ];
       if (shouldLoadIpa) {
         tasks.push(ensureUkDictLoaded().then(d => { dict = d; }).catch(() => {}));
       }
@@ -961,7 +1050,7 @@
         for (const para of parsedParas) {
           for (const item of para) {
             if (!item.pureWord) continue;
-            const cachedTrans = wordTransCache.get(`${srcLang}|${targetLang}|${item.pureWord.toLowerCase()}`) || '';
+            const cachedTrans = wordTransCache.get(`${resolvedSrcLang}|${targetLang}|${item.pureWord.toLowerCase()}`) || '';
             if (item.isEnglishWord && !lookupUkWordLocal(dict, item.pureWord)) {
               missingEnIpaWords.add(item.pureWord.toLowerCase());
             } else if (targetLang === 'en' && /^[A-Za-z]+$/.test(cachedTrans.trim()) && !lookupUkWordLocal(dict, cachedTrans.trim())) {
@@ -988,8 +1077,15 @@
           let rawWordTrans = '';
           let wordTransDisplay = '';
           if (item.pureWord) {
-            rawWordTrans = wordTransCache.get(`${srcLang}|${targetLang}|${item.pureWord.toLowerCase()}`) || item.pureWord;
-            wordTransDisplay = `${item.leadPunct}${rawWordTrans}${item.trailPunct}`;
+            const found = wordTransCache.get(`${resolvedSrcLang}|${targetLang}|${item.pureWord.toLowerCase()}`);
+            if (found) {
+              rawWordTrans = found;
+              wordTransDisplay = `${item.leadPunct}${found}${item.trailPunct}`;
+            } else {
+              // 没获取到词译文时不冒充原文，诚实显示 '—'
+              rawWordTrans = '';
+              wordTransDisplay = '—';
+            }
           } else {
             wordTransDisplay = item.display;
           }
@@ -999,7 +1095,7 @@
             if (item.isEnglishWord) {
               ipa = lookupUkWordLocal(dict, item.pureWord) || apiUkWordCache.get(item.pureWord.toLowerCase()) || '';
             } else if (targetLang === 'en') {
-              const enWord = (wordTransCache.get(`${srcLang}|${targetLang}|${item.pureWord.toLowerCase()}`) || '').trim();
+              const enWord = (wordTransCache.get(`${resolvedSrcLang}|${targetLang}|${item.pureWord.toLowerCase()}`) || '').trim();
               if (/^[A-Za-z]+(?:'[A-Za-z]+)?$/.test(enWord)) {
                 ipa = lookupUkWordLocal(dict, enWord) || apiUkWordCache.get(enWord.toLowerCase()) || '';
               }
@@ -1021,7 +1117,7 @@
 
           const transEl = document.createElement('span');
           transEl.className = 'tri-trans';
-          transEl.textContent = wordTransDisplay || '—';
+          transEl.textContent = wordTransDisplay;
           transEl.title = '点击朗读该对应译文';
 
           const speakSrcWord = (e) => {
@@ -1053,7 +1149,11 @@
       }
 
       latestTriCopyText = buildTriAlignedPlainText(structuredData);
-      triHint.textContent = `✅ 共 ${uniquePureWords.length} 个词条。💡 点击【音标/原文】读原文发音，点击【译文】读译文发音。`;
+      if (transMeta.failedCount > 0) {
+        triHint.textContent = `⚠️ 共 ${uniquePureWords.length} 个词条，有 ${transMeta.failedCount} 个词受网络限制未能译出（已用 — 标出）。`;
+      } else {
+        triHint.textContent = `✅ 共 ${uniquePureWords.length} 个词条${transMeta.usedFallback ? '（已自动切换备用词库）' : ''}。💡 点击【音标/原文】读原文，点击【译文】读译文。`;
+      }
       return structuredData;
     }
 
