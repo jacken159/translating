@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>全平台多语言朗读与翻译器（点词发音+双语音切换版）</title>
+  <title>全平台多语言朗读与翻译器（手机端译文自动折叠版）</title>
   <style>
     :root {
       --primary: #2563eb;
@@ -83,6 +83,11 @@
     }
     .inline-check input { width: auto; cursor: pointer; }
 
+    .full-trans-header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 8px; margin-bottom: 6px;
+    }
+
     /* ================= 三行逐词一一对应（支持点词发音） ================= */
     .tri-section {
       margin-top: 14px; padding-top: 12px; border-top: 1px dashed #cbd5e1;
@@ -123,7 +128,7 @@
     }
     .tri-trans:hover { text-decoration: underline; }
 
-    /* ================= 全篇朗读设置面板（原文/译文切换 + 双语音选择） ================= */
+    /* ================= 全篇朗读设置面板 ================= */
     .speech-panel {
       background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 16px;
     }
@@ -305,7 +310,7 @@
             <textarea id="textInput" placeholder="请在这里输入或粘贴任意语言的文字...">Hello! Welcome to this cross-platform translator. Today is a wonderful day in London.</textarea>
           </div>
 
-          <!-- 3. 翻译与三行一一对应区（支持点词发音） -->
+          <!-- 3. 翻译与三行一一对应区 -->
           <div class="translate-panel">
             <div class="translate-header">
               <div class="row" style="gap: 8px;">
@@ -351,15 +356,21 @@
               <button type="button" id="copyTransBtn" class="secondary small-btn">复制译文</button>
             </div>
 
-            <label for="translatedOutput" style="font-size:0.82rem; color:#475569; margin-bottom:4px;">
-              🔒 整句流畅译文（只读，用于朗读与整段阅读）
-            </label>
-            <textarea
-              id="translatedOutput"
-              class="readonly-box"
-              readonly
-              placeholder="自动识别或手动翻译后的整句译文将显示在此处（只读不可修改）..."
-            ></textarea>
+            <!-- 全文译文展示/隐藏控制栏（手机端自动隐藏节省空间） -->
+            <div class="full-trans-header">
+              <label for="translatedOutput" style="font-size:0.82rem; color:#475569; margin-bottom:0;">
+                🔒 全文译文（只读，用于整段朗读与阅读）
+              </label>
+              <button type="button" id="toggleFullTransBtn" class="secondary small-btn">🔼 隐藏全文译文</button>
+            </div>
+            <div id="fullTransWrap">
+              <textarea
+                id="translatedOutput"
+                class="readonly-box"
+                readonly
+                placeholder="自动识别或手动翻译后的整句译文将显示在此处（只读不可修改）..."
+              ></textarea>
+            </div>
             <div class="hint" id="translateStatusHint">等待翻译...</div>
 
             <!-- 三行逐词一一对应区 -->
@@ -393,7 +404,6 @@
               </div>
             </div>
 
-            <!-- 双语音选择：原文语音 & 译文语音 -->
             <div class="voice-dual-grid">
               <div class="voice-card" id="srcVoiceCard">
                 <div class="voice-card-header">
@@ -619,12 +629,14 @@
     tabHomeBtn.addEventListener('click', () => switchPage('homePage'));
     tabHistoryBtn.addEventListener('click', () => switchPage('historyPage'));
 
-    /* ================= 3. DOM 引用与用户偏好记忆 ================= */
+    /* ================= 3. DOM 引用、手机端全文译文自动折叠 & 用户偏好记忆 ================= */
     const PREFS_STORAGE_KEY = 'tts_reader_user_prefs_v2';
     const HISTORY_STORAGE_KEY = 'tts_reader_history_v1';
 
     const textInput = document.getElementById('textInput');
     const translatedOutput = document.getElementById('translatedOutput');
+    const fullTransWrap = document.getElementById('fullTransWrap');
+    const toggleFullTransBtn = document.getElementById('toggleFullTransBtn');
     const srcLangSelect = document.getElementById('srcLangSelect');
     const targetLangSelect = document.getElementById('targetLangSelect');
     const autoTranslateCheck = document.getElementById('autoTranslateCheck');
@@ -637,6 +649,21 @@
     const triContainer = document.getElementById('triContainer');
     const triHint = document.getElementById('triHint');
     const copyTriBtn = document.getElementById('copyTriBtn');
+
+    // 手机端自动隐藏全文译文，电脑端默认展开
+    const isPhoneDevice = window.innerWidth <= 768 || /Android.*Mobile|iPhone|iPod/i.test(navigator.userAgent);
+    let isFullTransHidden = isPhoneDevice;
+
+    function updateFullTransVisibility() {
+      fullTransWrap.style.display = isFullTransHidden ? 'none' : 'block';
+      toggleFullTransBtn.textContent = isFullTransHidden ? '👁️ 展示全文译文' : '🔼 隐藏全文译文';
+    }
+
+    toggleFullTransBtn.addEventListener('click', () => {
+      isFullTransHidden = !isFullTransHidden;
+      updateFullTransVisibility();
+    });
+    updateFullTransVisibility();
 
     // 全篇朗读 & 双语音选择器 DOM
     const pillReadSource = document.getElementById('pillReadSource');
@@ -654,12 +681,11 @@
     const pitchVal = document.getElementById('pitchVal');
     const resetPrefsBtn = document.getElementById('resetPrefsBtn');
 
-    let readMode = 'translated'; // 'source' | 'translated'
+    let readMode = 'translated';
     let savedSrcVoiceURI = '';
     let savedTgtVoiceURI = '';
     let hasUserTriggeredAction = false;
 
-    // 默认给原文语音选英国英语（方便点英文单词）、译文语音选粤语
     srcSpeechLangSelect.value = 'en-GB';
     tgtSpeechLangSelect.value = 'zh-HK';
 
@@ -695,10 +721,7 @@
     function loadUserPrefs() {
       try {
         const raw = localStorage.getItem(PREFS_STORAGE_KEY);
-        if (!raw) {
-          updateReadModeUI();
-          return;
-        }
+        if (!raw) { updateReadModeUI(); return; }
         const p = JSON.parse(raw);
         if (p.srcLang) srcLangSelect.value = p.srcLang;
         if (p.targetLang) targetLangSelect.value = p.targetLang;
@@ -1001,7 +1024,6 @@
           transEl.textContent = wordTransDisplay || '—';
           transEl.title = '点击朗读该对应译文';
 
-          // 点击“音标/原文” -> 用原文语音朗读该词
           const speakSrcWord = (e) => {
             e.stopPropagation();
             const speakText = item.pureWord || item.display;
@@ -1010,14 +1032,12 @@
           ipaEl.addEventListener('click', speakSrcWord);
           srcEl.addEventListener('click', speakSrcWord);
 
-          // 点击“第3行译文” -> 用译文语音朗读对应译文
           transEl.addEventListener('click', (e) => {
             e.stopPropagation();
             const speakText = rawWordTrans || wordTransDisplay;
             if (speakText && speakText !== '—') playSingleWord(speakText, 'translated', pairEl);
           });
 
-          // 点击卡片空白边缘默认读原文单词
           pairEl.addEventListener('click', speakSrcWord);
 
           pairEl.appendChild(ipaEl);
@@ -1403,7 +1423,7 @@
         translatedOutput.value = result.translatedText;
         const finalSrcLang = sl === 'auto' ? (result.detectedLang || localGuess || 'en') : sl;
         detectedBadge.textContent = `🔍 识别语种：${formatLangName(finalSrcLang)} (${finalSrcLang})`;
-        translateStatusHint.textContent = `✅ 已翻译为【${formatLangName(tl)}】（只读保护已开启）。`;
+        translateStatusHint.textContent = `✅ 已翻译为【${formatLangName(tl)}】（只读保护已开启${isFullTransHidden ? '，手机端默认折叠可点上方按钮展开' : ''}）。`;
 
         await renderThreeLineInterlinear(rawText, finalSrcLang, tl);
 
@@ -1475,8 +1495,11 @@
         copyTransBtn.textContent = '✅ 已复制';
         setTimeout(() => copyTransBtn.textContent = '复制译文', 1500);
       } catch (e) {
+        const wasHidden = isFullTransHidden;
+        if (wasHidden) fullTransWrap.style.display = 'block';
         translatedOutput.select();
         document.execCommand('copy');
+        if (wasHidden) fullTransWrap.style.display = 'none';
       }
     });
 
@@ -1519,7 +1542,7 @@
         diagBar.innerHTML = '⚠️ <strong>设备诊断提醒：</strong><br>• ' + issues.join('<br>• ');
       } else {
         diagBar.className = 'diag-bar';
-        diagBar.textContent = `✅ 设备环境正常：检测到 ${voices.length} 个系统语音包（已记忆原文/译文双语音配置）。`;
+        diagBar.textContent = `✅ 设备环境正常：检测到 ${voices.length} 个系统语音包（${isPhoneDevice ? '手机端已自动折叠全文译文' : '桌面端模式'}）。`;
       }
     }
 
@@ -1687,7 +1710,6 @@
       updateButtons();
     }
 
-    // 获取指定模式（'source' 或 'translated'）的发音人和语言
     function getVoiceConfigForMode(mode) {
       const langEl = mode === 'source' ? srcSpeechLangSelect : tgtSpeechLangSelect;
       const voiceEl = mode === 'source' ? srcSpeechVoiceSelect : tgtSpeechVoiceSelect;
@@ -1698,12 +1720,9 @@
       };
     }
 
-    // 在三行对照中点击单个单词发音
     function playSingleWord(wordText, mode, pairEl) {
       if (!synth) { statusEl.textContent = '当前浏览器不支持语音朗读功能。'; return; }
       unlockMobileAudio();
-
-      // 若正在全文朗读，先平滑停止全文队列
       if (isPlaying) resetState();
 
       document.querySelectorAll('.tri-pair.is-speaking').forEach(el => el.classList.remove('is-speaking'));
